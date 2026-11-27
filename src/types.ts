@@ -1,0 +1,74 @@
+import type { Page } from 'playwright';
+import type { TraceService } from './trace/trace.service';
+
+/** 失败归因四类。tool 层只能产出 locator，observation/planning 由循环层判定（D3）。 */
+export type FailureClass = 'locator' | 'observation' | 'planning' | 'assertion' | 'unknown';
+
+export interface ToolContext {
+  page: Page;
+  runId: string;
+  stepIndex: number;
+  trace: TraceService;
+}
+
+export interface ToolResult {
+  ok: boolean;
+  /** 一句话结果，给模型和 trace 共用 */
+  summary: string;
+  data?: unknown;
+  error?: string;
+  failureClass?: FailureClass;
+}
+
+export interface Tool {
+  name: string;
+  /** 给模型看的工具描述（D2 进 system prompt） */
+  description: string;
+  /** JSON Schema，D2 用于 function calling */
+  inputSchema: Record<string, unknown>;
+  execute(args: any, ctx: ToolContext): Promise<ToolResult>;
+}
+
+export interface PlannedStep {
+  action: string;
+  args: Record<string, unknown>;
+  decisionReason?: string;
+}
+
+export interface Observation {
+  url: string;
+  title: string;
+  aria: string;
+  truncated: boolean;
+  /** 裁剪前字符数，用于观察策略调优 */
+  rawChars?: number;
+  /** 进入模型上下文的字符数 */
+  chars?: number;
+}
+
+export interface TraceRecord {
+  runId: string;
+  index: number;
+  action: string;
+  args: unknown;
+  decisionReason?: string;
+  url: string;
+  title: string;
+  ok: boolean;
+  summary: string;
+  error?: string;
+  failureClass?: FailureClass;
+  durationMs: number;
+  observationFile?: string;
+  evidenceFile?: string;
+}
+
+export interface RunSummary {
+  runId: string;
+  dir: string;
+  ok: boolean;
+  stepCount: number;
+  totalMs: number;
+  failures: { index: number; action: string; failureClass?: FailureClass; error?: string }[];
+  results: { index: number; action: string; ok: boolean; data?: unknown }[];
+}

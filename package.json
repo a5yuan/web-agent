@@ -1,0 +1,28 @@
+{
+  "name": "web-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "浏览器任务执行器：观察-决策-执行循环 + 可复盘 trace + 分层评测",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "npm run build && node dist/src/main.js",
+    "start:dev": "tsc -p tsconfig.json --watch",
+    "typecheck": "tsc --noEmit",
+    "demo:d1": "npm run build && node dist/scripts/d1-books.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.6",
+    "@nestjs/core": "^11.1.6",
+    "@nestjs/platform-express": "^11.1.6",
+    "dotenv": "^17.2.3",
+    "playwright": "^1.56.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^24.9.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

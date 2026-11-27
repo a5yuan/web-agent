@@ -1,0 +1,74 @@
+# Web Agent
+
+让模型在真实网页上把事做完。NestJS + Playwright + TypeScript 的浏览器操作 Agent，带完整 trace 与分层评测。
+
+> 定位：不是又一个「自然语言点按钮」的 demo，而是**每步可复盘、结果可评测**的浏览器任务执行器。
+
+## 当前状态
+
+🚧 开发中（一周 MVP）。**D1 已完成**：5 个原子工具 + trace 落盘，可跑通 books.toscrape 的读列表 / 翻页任务。
+范围与决策见 [`docs/PROJECT-BRIEF.md`](docs/PROJECT-BRIEF.md)。
+
+## 快速开始
+
+```bash
+npm install
+npx playwright install chromium      # 国内慢的话加 PLAYWRIGHT_DOWNLOAD_HOST=https://npmmirror.com/mirrors/playwright
+cp .env.example .env
+
+npm run demo:d1                      # D1 验收：读列表 → 翻页 → 再读 → 存证据
+```
+
+跑完会打印 5 项检查结果，并在 `traces/<runId>/` 下留下：
+
+```
+trace.jsonl      每步一行：动作、参数、决策理由、耗时、结果、失败归因
+obs-01.json      该步模型的观察（accessibility tree 裁剪后）
+step-01.png      该步的证据截图
+summary.json     整次任务汇总
+```
+
+本地已装 Chrome 时可跳过 chromium 下载：`BROWSER_CHANNEL=chrome npm run demo:d1`。
+
+## 它做什么
+
+给定一个自然语言任务（例如「在 Toolshop 里筛选出 Pliers 类目下价格低于 20 的商品，列出前三名的名字和价格」），Agent 会：
+
+1. 读取当前页面的 accessibility tree（裁掉 banner / nav / 侧栏等 landmark 噪声）
+2. 决定下一个原子动作（`goto` / `click` / `type` / `read` / `screenshot`）
+3. 执行并记录 trace（动作、目标元素、a11y 快照、截图、耗时、决策理由）
+4. 重复直到判定任务完成，或耗尽步数预算
+5. 用断言 verifier 判定「真的完成了」，而不是「看起来点了」
+
+遇到不可逆操作（提交、删除、支付）时**暂停并请求人工确认** —— Agent 永远不自己按下提交。
+
+## 结构
+
+```
+src/
+├── browser/      单实例 Chromium，串行执行
+├── tools/        5 个原子工具 + 白名单注册表
+├── agent/        观察裁剪 + 步骤执行器（D2 换成模型决策，循环不变）
+└── trace/        每步落盘：trace.jsonl / obs-NN.json / step-NN.png
+scripts/
+└── d1-books.ts   D1 验收脚本（固定步骤，不接模型）
+```
+
+## 已知边界
+
+- 只喂 accessibility tree，纯视觉元素（canvas、图片按钮）无法操作
+- 观察按字符预算截断（默认 6000），超长列表页只能看到前一部分
+- 只做只读查找与表单填写，不做提交类操作
+- 目标是 sandbox 站点，不是通用网页爬虫
+
+## 文档
+
+| 文件 | 内容 |
+|:--|:--|
+| [PROJECT-BRIEF.md](docs/PROJECT-BRIEF.md) | 立项：目标、范围、决策、一周排期、DoD |
+| [GLOSSARY.md](GLOSSARY.md) | 术语表：任务、观察、原子动作、判定、pass rate |
+| [docs/adr/](docs/adr/) | 架构决策记录 |
+
+## License
+
+MIT
