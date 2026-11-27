@@ -4,15 +4,21 @@ import { ModelClient, type ChatMessage, type ToolSchema } from '../llm/model.cli
 import { TraceService } from '../trace/trace.service';
 import { ToolRegistry } from '../tools/tool.registry';
 import type { ToolResult } from '../types';
+import { RunBus } from './events';
 import { observe } from './observation';
 import { feedbackBlock, observationBlock, systemPrompt, taskBlock } from './prompts';
 import { redactArgs } from './redact';
 import { StepExecutor } from './step-executor';
 
+export type Verdict = 'passed' | 'failed' | 'inconclusive';
+
 export interface TaskRun {
   runId: string;
   dir: string;
+  /** 流程是否正常结束（能 finish）—— 与任务是否完成是两件事 */
   ok: boolean;
+  /** 任务判定：done→passed / impossible→failed / 其他→inconclusive */
+  verdict: Verdict;
   answer: string;
   reason: string;
   stepCount: number;
@@ -28,6 +34,11 @@ const FINISH_TOOL: ToolSchema = {
     type: 'object',
     properties: {
       answer: { type: 'string', description: '最终结果，直接给人看' },
+      status: {
+        type: 'string',
+        enum: ['done', 'blocked', 'impossible'],
+        description: 'done=任务已按要求完成；blocked=需要人工确认才能继续；impossible=目标在当前站点无法达成',
+      },
       confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
     },
     required: ['answer'],
@@ -45,14 +56,18 @@ export class AgentLoop {
     private readonly tools: ToolRegistry,
     private readonly trace: TraceService,
     private readonly browser: BrowserService,
+    private readonly bus: RunBus,
   ) {}
 
-  async run(task: string, opts: { maxSteps?: number } = {}): Promise<TaskRun> {
+  async run(task: string, opts: { maxSteps?: number; runId?: string } = {}): Promise<TaskRun> {
     const maxSteps = opts.maxSteps ?? Number(process.env.MAX_STEPS ?? 12);
-    const runId = this.trace.newRunId('task');
+    const runId = opts.runId ?? this.trace.newRunId('task');
     const dir = await this.trace.initRun(runId);
     const page = await this.browser.getPage();
     const schemas = [...this.tools.definitions(), FINISH_TOOL];
+
+    this.bus.open(runId);
+    this.bus.publish(runId, { type: 'run.start', runId, task, maxSteps, at: new Date().toISOString() });
 
     const feedback: string[] = [];
     const usage = { prompt: 0, completion: 0, cached: 0, calls: 0 };
@@ -62,108 +77,151 @@ export class AgentLoop {
     let consecutiveFailures = 0;
     let lastSignature = '';
     let ok = false;
+    let verdict: Verdict = 'inconclusive';
     let answer = '';
     let reason = 'step budget exhausted';
 
-    while (index < maxSteps) {
-      const stepNo = index + 1;
-      const observation = await observe(page);
-
-      const messages: ChatMessage[] = [
-        { role: 'system', content: systemPrompt(maxSteps) },
-        {
-          role: 'user',
-          content: [
-            taskBlock(task, stepNo, maxSteps),
-            feedbackBlock(feedback.slice(-3)),
-            observationBlock(observation),
-          ].join('\n\n'),
-        },
-      ];
-
-      const response = await this.model.chat(messages, schemas);
-      usage.prompt += response.usage.prompt;
-      usage.completion += response.usage.completion;
-      usage.cached += response.usage.cached;
-      usage.calls += 1;
-
-      const call = response.toolCalls[0];
-      if (!call) {
-        consecutiveFailures += 1;
-        feedback.push('上一轮没有调用任何工具 —— 必须调用一个工具。');
-        if (consecutiveFailures >= 2) {
-          reason = 'model returned no tool call twice';
-          break;
-        }
-        continue;
-      }
-
-      const args = safeJson(call.function.arguments);
-      if (args === null) {
-        consecutiveFailures += 1;
-        feedback.push(`工具 ${call.function.name} 的参数不是合法 JSON，重新给出。`);
-        if (consecutiveFailures >= 2) {
-          reason = 'invalid tool arguments twice';
-          break;
-        }
-        continue;
-      }
-
-      if (call.function.name === 'finish') {
-        answer = String((args as any).answer ?? '');
-        reason = 'finish';
-        ok = true;
-        await this.trace.append({
-          runId,
-          index: index + 1,
-          action: 'finish',
-          args: redactArgs('finish', args),
-          decisionReason: response.content.slice(0, 400),
+    try {
+      while (index < maxSteps) {
+        const stepNo = index + 1;
+        const observation = await observe(page);
+        this.bus.publish(runId, {
+          type: 'observation',
+          index: stepNo,
           url: observation.url,
           title: observation.title,
-          ok: true,
-          summary: answer.slice(0, 300),
-          durationMs: response.latencyMs,
+          chars: observation.chars ?? observation.aria.length,
+          truncated: observation.truncated,
         });
+
+        const messages: ChatMessage[] = [
+          { role: 'system', content: systemPrompt(maxSteps) },
+          {
+            role: 'user',
+            content: [
+              taskBlock(task, stepNo, maxSteps),
+              feedbackBlock(feedback.slice(-3)),
+              observationBlock(observation),
+            ].join('\n\n'),
+          },
+        ];
+
+        const response = await this.model.chat(messages, schemas);
+        usage.prompt += response.usage.prompt;
+        usage.completion += response.usage.completion;
+        usage.cached += response.usage.cached;
+        usage.calls += 1;
+
+        const call = response.toolCalls[0];
+        if (!call) {
+          consecutiveFailures += 1;
+          feedback.push('上一轮没有调用任何工具 —— 必须调用一个工具。');
+          this.bus.publish(runId, { type: 'error', message: 'model returned no tool call' });
+          if (consecutiveFailures >= 2) {
+            reason = 'model returned no tool call twice';
+            break;
+          }
+          continue;
+        }
+
+        const args = safeJson(call.function.arguments);
+        if (args === null) {
+          consecutiveFailures += 1;
+          feedback.push(`工具 ${call.function.name} 的参数不是合法 JSON，重新给出。`);
+          this.bus.publish(runId, { type: 'error', message: 'invalid tool arguments' });
+          if (consecutiveFailures >= 2) {
+            reason = 'invalid tool arguments twice';
+            break;
+          }
+          continue;
+        }
+
+        this.bus.publish(runId, {
+          type: 'decision',
+          index: stepNo,
+          action: call.function.name,
+          reason: response.content.slice(0, 400),
+        });
+
+        if (call.function.name === 'finish') {
+          answer = String((args as any).answer ?? '');
+          const status = String((args as any).status ?? 'done');
+          reason = `finish:${status}`;
+          ok = true;
+          verdict = status === 'done' ? 'passed' : status === 'impossible' ? 'failed' : 'inconclusive';
+          await this.trace.append({
+            runId,
+            index: stepNo,
+            action: 'finish',
+            args: redactArgs('finish', args),
+            decisionReason: response.content.slice(0, 400),
+            url: observation.url,
+            title: observation.title,
+            ok: true,
+            summary: answer.slice(0, 300),
+            durationMs: response.latencyMs,
+          });
+          index += 1;
+          break;
+        }
+
+        const signature = `${call.function.name}:${JSON.stringify(args)}`;
+        if (signature === lastSignature) {
+          consecutiveFailures += 1;
+          feedback.push(`你刚才已经执行过完全相同的动作（${signature.slice(0, 80)}），不要重复，换策略。`);
+          if (consecutiveFailures >= 3) {
+            reason = 'repeated identical action';
+            break;
+          }
+          continue;
+        }
+        lastSignature = signature;
+
         index += 1;
-        break;
-      }
+        const { record, result } = await this.executor.execute(
+          runId,
+          {
+            action: call.function.name,
+            args: args as Record<string, unknown>,
+            decisionReason: response.content.slice(0, 200),
+          },
+          index,
+        );
 
-      const signature = `${call.function.name}:${JSON.stringify(args)}`;
-      if (signature === lastSignature) {
-        consecutiveFailures += 1;
-        feedback.push(`你刚才已经执行过完全相同的动作（${signature.slice(0, 80)}），不要重复，换策略。`);
-        if (consecutiveFailures >= 3) {
-          reason = 'repeated identical action';
-          break;
+        this.bus.publish(runId, {
+          type: 'step.end',
+          index,
+          action: record.action,
+          ok: record.ok,
+          summary: record.summary,
+          error: record.error,
+          failureClass: record.failureClass,
+          failureReason: record.failureReason,
+          durationMs: record.durationMs,
+          url: record.url,
+        });
+
+        feedback.push(describeStep(index, call.function.name, result));
+        if (record.ok) {
+          consecutiveFailures = 0;
+        } else {
+          consecutiveFailures += 1;
+          if (consecutiveFailures >= 3) {
+            reason = `failed ${consecutiveFailures} steps in a row`;
+            break;
+          }
         }
-        continue;
       }
-      lastSignature = signature;
-
-      index += 1;
-      const { result } = await this.executor.execute(
-        runId,
-        { action: call.function.name, args: args as Record<string, unknown>, decisionReason: response.content.slice(0, 200) },
-        index,
-      );
-
-      feedback.push(describeStep(index, call.function.name, result));
-      if (result.ok) {
-        consecutiveFailures = 0;
-      } else {
-        consecutiveFailures += 1;
-        if (consecutiveFailures >= 3) {
-          reason = `failed ${consecutiveFailures} steps in a row`;
-          break;
-        }
-      }
+    } catch (err) {
+      reason = `loop crashed: ${err instanceof Error ? err.message : String(err)}`;
+      this.bus.publish(runId, { type: 'error', message: reason });
     }
 
     const summary: TaskRun = {
       runId,
       dir,
       ok,
+      verdict,
       answer,
       reason,
       stepCount: index,
@@ -171,8 +229,17 @@ export class AgentLoop {
       usage,
     };
     await this.trace.saveSummary(runId, summary);
+    this.bus.publish(runId, {
+      type: 'run.end',
+      ok,
+      verdict,
+      reason,
+      answer,
+      stepCount: index,
+      usage,
+    });
     this.logger.log(
-      `task ${ok ? 'PASS' : 'FAIL'} (${reason}) steps=${index} tokens=${usage.prompt + usage.completion}`,
+      `task ${verdict} (${reason}) steps=${index} tokens=${usage.prompt + usage.completion}`,
     );
     return summary;
   }

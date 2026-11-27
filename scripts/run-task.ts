@@ -20,7 +20,7 @@ async function main() {
 
   const run = await loop.run(task);
   console.log('\n=== 任务结果 ===');
-  console.log(`判定:   ${run.ok ? 'PASS' : 'FAIL'} (${run.reason})`);
+  console.log(`判定:   ${run.verdict.toUpperCase()} (${run.reason})`);
   console.log(`步数:   ${run.stepCount}`);
   console.log(`耗时:   ${run.totalMs}ms`);
   console.log(`tokens: in ${run.usage.prompt} / out ${run.usage.completion} / cached ${run.usage.cached} (${run.usage.calls} 次调用)`);
@@ -28,7 +28,7 @@ async function main() {
   console.log(`回答:   ${run.answer || '(无)'}`);
 
   await app.close();
-  process.exit(run.ok ? 0 : 1);
+  process.exit(run.verdict === 'passed' ? 0 : 1);
 }
 
 main().catch((err) => {

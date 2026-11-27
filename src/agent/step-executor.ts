@@ -3,6 +3,7 @@ import { BrowserService } from '../browser/browser.service';
 import { TraceService } from '../trace/trace.service';
 import { ToolRegistry } from '../tools/tool.registry';
 import type { Observation, PlannedStep, ToolResult, TraceRecord } from '../types';
+import { classifyFailure } from './failure';
 import { observe } from './observation';
 import { redactArgs } from './redact';
 
@@ -44,6 +45,10 @@ export class StepExecutor {
       aria: '',
       truncated: false,
     }));
+    const attribution = result.ok
+      ? undefined
+      : classifyFailure(step.action, step.args, result, observation);
+
     const observationFile = await this.trace
       .saveObservation(runId, index, observation)
       .catch(() => undefined);
@@ -66,7 +71,8 @@ export class StepExecutor {
       ok: result.ok,
       summary: result.summary,
       error: result.error,
-      failureClass: result.failureClass,
+      failureClass: attribution?.failureClass ?? result.failureClass,
+      failureReason: attribution?.reason,
       durationMs,
       observationFile,
       evidenceFile,

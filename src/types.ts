@@ -58,6 +58,7 @@ export interface TraceRecord {
   summary: string;
   error?: string;
   failureClass?: FailureClass;
+  failureReason?: string;
   durationMs: number;
   observationFile?: string;
   evidenceFile?: string;

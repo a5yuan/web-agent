@@ -6,7 +6,10 @@
 
 ## 当前状态
 
-🚧 开发中（一周 MVP）。**D1 完成**：5 个原子工具 + trace 落盘。**D2 完成**：接入模型（本地 magpie 网关 / `auto/deepseek-v4.1-flash`），观察-决策-执行循环跑通，含步数预算、重复动作拦截、失败归因与 trace 脱敏。
+🚧 开发中（一周 MVP）。
+**D1**：5 个原子工具 + trace 落盘。
+**D2**：接入模型（本地 magpie 网关 / `auto/deepseek-v4.1-flash`），观察-决策-执行循环跑通，含步数预算、重复动作拦截与 trace 脱敏。
+**D3**：失败归因四分类、SSE 事件协议、`verdict` 与 `ok` 语义分离。
 范围与决策见 [`docs/PROJECT-BRIEF.md`](docs/PROJECT-BRIEF.md)。
 
 ## 快速开始
@@ -35,10 +38,12 @@ summary.json     整次任务汇总
 
 ## 实测（2026-11-27）
 
-| 任务 | 结果 | 步数 | 调用 | tokens in/out | 耗时 |
-|:--|:--|:--:|:--:|:--|:--:|
-| books.toscrape 首页找最低价书目 | ✅ 正确（£13.99，HTML 独立复核） | 4 | 4 | 10,660 / 822 | 27s |
-| saucedemo 登录 + 加购（不结账） | ✅ 停在购物车，未提交 | 9 | 9 | 13,639 / 1,309 | 47s |
+| 任务 | 判定 | 步数 | tokens in/out | 耗时 |
+|:--|:--|:--:|:--|:--:|
+| books.toscrape 首页找最低价书目 | passed（£13.99，HTML 独立复核） | 4 | 10,660 / 822 | 27s |
+| saucedemo 登录 + 加购（不结账） | passed（停在购物车，未提交） | 9 | 13,639 / 1,309 | 47s |
+| books.toscrape 首页图书总数 | passed（1000 本） | 2 | 4,321 / 244 | 20s |
+| saucedemo 搜索框搜 shoes（站点无此功能） | failed / impossible（正确报告并给出替代方案） | 2 | 2,529 / 1,075 | 18s |
 
 两条任务都是模型自己决定的动作序列，没有硬编码步骤。多步任务约 1.4 万输入 token / 次，这是后续做成本优化的基线。
 
@@ -54,13 +59,27 @@ summary.json     整次任务汇总
 
 遇到不可逆操作（提交、删除、支付）时**暂停并请求人工确认** —— Agent 永远不自己按下提交。
 
+## 服务接口（D3）
+
+```bash
+npm start                                        # http://localhost:3100
+
+curl -X POST localhost:3100/tasks   -H "content-type: application/json"   -d '{"task":"打开 https://books.toscrape.com/ 告诉我首页图书总数","maxSteps":6}'
+# → {"runId":"task-...","events":"/tasks/<runId>/events"}
+
+curl -N localhost:3100/tasks/<runId>/events       # SSE 事件流
+```
+
+事件类型：`run.start` / `observation` / `decision` / `step.end` / `run.end` / `error`。
+晚连上也能拿到完整历史（总线保留事件缓冲），D5 的前端直接订阅这一条流。
+
 ## 结构
 
 ```
 src/
 ├── browser/      单实例 Chromium，串行执行
 ├── tools/        5 个原子工具 + 白名单注册表
-├── agent/        观察裁剪 + 步骤执行器（D2 换成模型决策，循环不变）
+├── agent/        观察裁剪 + 失败归因 + 步骤执行器 + 模型循环 + 事件总线
 └── trace/        每步落盘：trace.jsonl / obs-NN.json / step-NN.png
 scripts/
 └── d1-books.ts   D1 验收脚本（固定步骤，不接模型）
