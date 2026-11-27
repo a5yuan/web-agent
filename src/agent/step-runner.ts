@@ -1,27 +1,21 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { BrowserService } from '../browser/browser.service';
+import { Injectable } from '@nestjs/common';
 import { TraceService } from '../trace/trace.service';
-import { ToolRegistry } from '../tools/tool.registry';
-import type { PlannedStep, RunSummary, TraceRecord } from '../types';
-import { observe } from './observation';
+import type { PlannedStep, RunSummary } from '../types';
+import { StepExecutor } from './step-executor';
 
 /**
- * 执行一串已决定好的步骤，并把每一步变成可复盘的记录。
- * D1 由脚本提供步骤；D2 换成模型决策，这个循环本身不变。
+ * 执行一串已决定好的步骤（D1 验收用）。
+ * 模型决策走 AgentLoop，两者共用 StepExecutor，trace 格式完全一致 —— 评测才能横向比。
  */
 @Injectable()
 export class StepRunner {
-  private readonly logger = new Logger(StepRunner.name);
-
   constructor(
-    private readonly browser: BrowserService,
-    private readonly tools: ToolRegistry,
+    private readonly executor: StepExecutor,
     private readonly trace: TraceService,
   ) {}
 
   async run(runId: string, steps: PlannedStep[]): Promise<RunSummary> {
     const dir = await this.trace.initRun(runId);
-    const page = await this.browser.getPage();
     const started = Date.now();
     const results: RunSummary['results'] = [];
     const failures: RunSummary['failures'] = [];
@@ -29,62 +23,15 @@ export class StepRunner {
 
     for (const step of steps) {
       index += 1;
-      const tool = this.tools.get(step.action);
-      const t0 = Date.now();
-
-      const result = tool
-        ? await tool.execute(step.args, { page, runId, stepIndex: index, trace: this.trace })
-        : {
-            ok: false,
-            summary: `unknown action: ${step.action}`,
-            error: 'unknown action',
-            failureClass: 'planning' as const,
-          };
-
-      const durationMs = Date.now() - t0;
-      const observation = await observe(page).catch(() => ({
-        url: page.url(),
-        title: '',
-        aria: '',
-        truncated: false,
-      }));
-
-      const observationFile = await this.trace
-        .saveObservation(runId, index, observation)
-        .catch(() => undefined);
-      const evidenceFile =
-        step.action === 'screenshot'
-          ? undefined
-          : await page
-              .screenshot({ type: 'png', fullPage: false })
-              .then((buf) => this.trace.saveScreenshot(runId, index, buf))
-              .catch(() => undefined);
-
-      const record: TraceRecord = {
-        runId,
-        index,
-        action: step.action,
-        args: step.args,
-        decisionReason: step.decisionReason,
-        url: observation.url,
-        title: observation.title,
-        ok: result.ok,
-        summary: result.summary,
-        error: result.error,
-        failureClass: result.failureClass,
-        durationMs,
-        observationFile,
-        evidenceFile,
-      };
-      await this.trace.append(record);
-
-      this.logger.log(
-        `#${index} ${step.action} ${result.ok ? 'ok' : 'FAIL'} ${durationMs}ms — ${result.summary}`,
-      );
+      const { record, result } = await this.executor.execute(runId, step, index);
       results.push({ index, action: step.action, ok: result.ok, data: result.data });
-
       if (!result.ok) {
-        failures.push({ index, action: step.action, failureClass: result.failureClass, error: result.error });
+        failures.push({
+          index,
+          action: step.action,
+          failureClass: record.failureClass,
+          error: record.error,
+        });
         break;
       }
     }

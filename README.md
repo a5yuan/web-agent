@@ -6,7 +6,7 @@
 
 ## 当前状态
 
-🚧 开发中（一周 MVP）。**D1 已完成**：5 个原子工具 + trace 落盘，可跑通 books.toscrape 的读列表 / 翻页任务。
+🚧 开发中（一周 MVP）。**D1 完成**：5 个原子工具 + trace 落盘。**D2 完成**：接入模型（本地 magpie 网关 / `auto/deepseek-v4.1-flash`），观察-决策-执行循环跑通，含步数预算、重复动作拦截、失败归因与 trace 脱敏。
 范围与决策见 [`docs/PROJECT-BRIEF.md`](docs/PROJECT-BRIEF.md)。
 
 ## 快速开始
@@ -17,7 +17,10 @@ npx playwright install chromium      # 国内慢的话加 PLAYWRIGHT_DOWNLOAD_HO
 cp .env.example .env
 
 npm run demo:d1                      # D1 验收：读列表 → 翻页 → 再读 → 存证据
+npm run task -- "打开 https://books.toscrape.com/ ，找出首页价格最低的书名和价格"
 ```
+
+模型走 OpenAI 兼容接口，默认指向本地 magpie 网关（`http://127.0.0.1:3425/v1`），换云端只改 `.env` 里的 `MODEL_BASE_URL` / `MODEL_API_KEY` / `MODEL_NAME`。
 
 跑完会打印 5 项检查结果，并在 `traces/<runId>/` 下留下：
 
@@ -29,6 +32,15 @@ summary.json     整次任务汇总
 ```
 
 本地已装 Chrome 时可跳过 chromium 下载：`BROWSER_CHANNEL=chrome npm run demo:d1`。
+
+## 实测（2026-11-27）
+
+| 任务 | 结果 | 步数 | 调用 | tokens in/out | 耗时 |
+|:--|:--|:--:|:--:|:--|:--:|
+| books.toscrape 首页找最低价书目 | ✅ 正确（£13.99，HTML 独立复核） | 4 | 4 | 10,660 / 822 | 27s |
+| saucedemo 登录 + 加购（不结账） | ✅ 停在购物车，未提交 | 9 | 9 | 13,639 / 1,309 | 47s |
+
+两条任务都是模型自己决定的动作序列，没有硬编码步骤。多步任务约 1.4 万输入 token / 次，这是后续做成本优化的基线。
 
 ## 它做什么
 
@@ -59,6 +71,7 @@ scripts/
 - 只喂 accessibility tree，纯视觉元素（canvas、图片按钮）无法操作
 - 观察按字符预算截断（默认 6000），超长列表页只能看到前一部分
 - 只做只读查找与表单填写，不做提交类操作
+- trace 里 `type` 的 value 一律打码（连用户名也遮），宁可少看一点，也不让密码进版本库
 - 目标是 sandbox 站点，不是通用网页爬虫
 
 ## 文档
