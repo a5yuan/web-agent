@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Web Agent · 演示</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --line: #252b36;
+    --text: #e6e9ef;
+    --muted: #8b95a7;
+    --ok: #3ecf8e;
+    --fail: #ff6b6b;
+    --warn: #ffb020;
+    --accent: #5b8cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  h1 { font-size: 15px; margin: 0; letter-spacing: .5px; font-weight: 600; }
+  h1 span { color: var(--muted); font-weight: 400; margin-left: 8px; font-size: 12px; }
+  form { display: flex; gap: 8px; flex: 1; min-width: 320px; }
+  input[type=text] {
+    flex: 1; background: #0b0d11; border: 1px solid var(--line); color: var(--text);
+    border-radius: 8px; padding: 9px 12px; font-size: 13px; outline: none;
+  }
+  input[type=text]:focus { border-color: var(--accent); }
+  button {
+    background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+    padding: 9px 16px; font-size: 13px; cursor: pointer;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.ghost { background: #232936; }
+  button.danger { background: #40222a; color: #ffb3b3; }
+  main {
+    display: grid;
+    grid-template-columns: minmax(320px, 1fr) minmax(380px, 1.15fr);
+    gap: 16px; padding: 16px;
+    height: calc(100vh - 68px);
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; height: auto; } }
+  section {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    display: flex; flex-direction: column; overflow: hidden; min-height: 240px;
+  }
+  .sec-head {
+    padding: 10px 14px; border-bottom: 1px solid var(--line);
+    font-size: 12px; color: var(--muted); display: flex; justify-content: space-between;
+  }
+  #timeline { overflow: auto; padding: 8px 10px; flex: 1; }
+  .row {
+    display: grid; grid-template-columns: 26px 1fr auto; gap: 10px;
+    padding: 8px 8px; border-radius: 8px; align-items: start;
+  }
+  .row + .row { border-top: 1px solid #1d222b; }
+  .idx { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; padding-top: 2px; }
+  .act { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  .act b { color: var(--accent); font-weight: 600; }
+  .sub { color: var(--muted); font-size: 12px; margin-top: 2px; word-break: break-word; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .tag.ok { color: var(--ok); border-color: #22493a; }
+  .tag.fail { color: var(--fail); border-color: #4a2630; }
+  .tag.warn { color: var(--warn); border-color: #4a3c1c; }
+  .sys { color: var(--muted); font-size: 12px; padding: 6px 8px; }
+  .answer {
+    margin: 8px 10px 12px; padding: 12px; border-radius: 10px;
+    background: #101720; border: 1px solid #22303f; white-space: pre-wrap; font-size: 13px;
+  }
+  #shotWrap { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 10px; background: #0b0d11; }
+  #shot { max-width: 100%; max-height: 100%; border-radius: 8px; border: 1px solid var(--line); }
+  #shotHint { color: var(--muted); font-size: 12px; }
+  #confirmBar {
+    display: none; gap: 10px; align-items: center; padding: 12px 14px;
+    border-top: 1px solid #4a3c1c; background: #1d190f;
+  }
+  #confirmBar.on { display: flex; }
+  #confirmBar p { margin: 0; flex: 1; font-size: 12.5px; color: #f2d9a6; }
+  footer.meta { padding: 8px 22px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Web Agent<span>观察 → 决策 → 执行 · 每步可复盘</span></h1>
+  <form id="f">
+    <input id="task" type="text" placeholder="例如：打开 https://books.toscrape.com/ 找出首页价格最低的书" />
+    <button id="go" type="submit">开始执行</button>
+  </form>
+</header>
+
+<main>
+  <section>
+    <div class="sec-head"><span>执行步骤</span><span id="runid">—</span></div>
+    <div id="timeline"><div class="sys">输入一个任务，Agent 会自己决定每一步。</div></div>
+    <div id="confirmBar">
+      <p id="confirmText"></p>
+      <button class="ghost" onclick="decide(false)">拒绝</button>
+      <button onclick="decide(true)">同意执行</button>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span>当前页面</span><span id="metaline">—</span></div>
+    <div id="shotWrap"><div id="shotHint">还没有截图</div><img id="shot" alt="" style="display:none" /></div>
+  </section>
+</main>
+
+<footer class="meta" id="foot">pass rate 见 docs/EVAL.md · 不可逆动作会停下来等人工确认</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let runId = null;
+let es = null;
+
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const task = $('task').value.trim();
+  if (!task) return;
+  reset();
+  $('go').disabled = true;
+  try {
+    const res = await fetch('/tasks', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ task }),
+    });
+    const data = await res.json();
+    runId = data.runId;
+    $('runid').textContent = runId.slice(-14);
+    listen();
+  } catch (err) {
+    addSys('启动失败：' + err.message);
+    $('go').disabled = false;
+  }
+});
+
+function reset() {
+  if (es) es.close();
+  $('timeline').innerHTML = '';
+  $('shot').style.display = 'none';
+  $('shotHint').style.display = 'block';
+  $('confirmBar').classList.remove('on');
+  $('metaline').textContent = '—';
+  $('foot').textContent = '运行中…';
+}
+
+function listen() {
+  es = new EventSource('/tasks/' + runId + '/events');
+  es.onmessage = (e) => handle(JSON.parse(e.data));
+  es.onerror = () => { /* 服务端结束时也会触发，交给 run.end 处理 */ };
+}
+
+function handle(ev) {
+  switch (ev.type) {
+    case 'run.start':
+      addSys('任务：' + ev.task + ' · 预算 ' + ev.maxSteps + ' 步');
+      break;
+    case 'observation':
+      $('metaline').textContent = (ev.title || '未命名') + ' · ' + ev.chars + ' 字符' + (ev.truncated ? ' · 已截断' : '');
+      break;
+    case 'decision':
+      if (ev.reason) addSub(ev.index, '理由', ev.reason);
+      break;
+    case 'step.end':
+      addStep(ev);
+      if (ev.ok) shot(ev.index);
+      break;
+    case 'confirm.request':
+      $('confirmText').textContent = ev.reason + ' · 动作：' + ev.action;
+      $('confirmBar').classList.add('on');
+      break;
+    case 'confirm.resolved':
+      $('confirmBar').classList.remove('on');
+      addSys(ev.approved ? '人工已同意' : '人工拒绝或超时');
+      break;
+    case 'error':
+      addSys('错误：' + ev.message);
+      break;
+    case 'run.end':
+      finish(ev);
+      break;
+  }
+}
+
+function addStep(ev) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const cls = ev.ok ? 'ok' : 'fail';
+  const why = ev.failureClass ? ' · ' + ev.failureClass + (ev.failureReason ? '：' + ev.failureReason : '') : '';
+  row.innerHTML =
+    '<div class="idx">' + ev.index + '</div>' +
+    '<div><div class="act">' + esc(ev.action) + '</div>' +
+    '<div class="sub">' + esc(ev.summary || '') + esc(why) + '</div></div>' +
+    '<div><span class="tag ' + cls + '">' + (ev.ok ? 'ok' : 'fail') + ' · ' + ev.durationMs + 'ms</span></div>';
+  $('timeline').appendChild(row);
+  $('timeline').scrollTop = $('timeline').scrollHeight;
+}
+
+function addSub(index, label, text) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = '<div class="idx"></div><div class="sub">#' + index + ' ' + label + '：' + esc(text) + '</div><div></div>';
+  $('timeline').appendChild(row);
+}
+
+function addSys(text) {
+  const div = document.createElement('div');
+  div.className = 'sys';
+  div.textContent = text;
+  $('timeline').appendChild(div);
+  $('timeline').scrollTop = $('timeline').scrollHeight;
+}
+
+function shot(index) {
+  const img = $('shot');
+  img.src = '/tasks/' + runId + '/steps/step-' + String(index).padStart(2, '0') + '.png?t=' + Date.now();
+  img.style.display = 'block';
+  $('shotHint').style.display = 'none';
+}
+
+function finish(ev) {
+  const tag = ev.verdict === 'passed' ? 'ok' : ev.verdict === 'failed' ? 'fail' : 'warn';
+  const box = document.createElement('div');
+  box.className = 'answer';
+  box.innerHTML = '<span class="tag ' + tag + '">' + ev.verdict + '</span>  ' +
+    '<span class="sub">' + ev.stepCount + ' 步 · in ' + ev.usage.prompt + ' / out ' + ev.usage.completion + ' tokens</span>\n\n' +
+    esc(ev.answer || '(无回答)');
+  $('timeline').appendChild(box);
+  $('timeline').scrollTop = $('timeline').scrollHeight;
+  $('foot').textContent = '结束：' + ev.reason + ' · 预算上限 ' + ev.stepCount + ' 步内完成';
+  $('go').disabled = false;
+  if (es) es.close();
+}
+
+async function decide(approved) {
+  $('confirmBar').classList.remove('on');
+  await fetch('/tasks/' + runId + '/confirm', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ approved }),
+  });
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+</script>
+</body>
+</html>

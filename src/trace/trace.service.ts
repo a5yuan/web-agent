@@ -47,6 +47,17 @@ export class TraceService {
     return name;
   }
 
+  /** 校验 runId 形状，防止路径穿越 */
+  isSafeRunId(runId: string): boolean {
+    return /^[a-zA-Z0-9._-]{1,120}$/.test(runId);
+  }
+
+  screenshotPath(runId: string, index: number): string | null {
+    if (!this.isSafeRunId(runId)) return null;
+    if (!Number.isInteger(index) || index < 1 || index > 999) return null;
+    return path.join(this.root, runId, `step-${String(index).padStart(2, '0')}.png`);
+  }
+
   async saveSummary(runId: string, summary: unknown): Promise<void> {
     await writeFile(
       path.join(this.root, runId, 'summary.json'),

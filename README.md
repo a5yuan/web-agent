@@ -10,7 +10,8 @@
 **D1**：5 个原子工具 + trace 落盘。
 **D2**：接入模型（本地 magpie 网关 / `auto/deepseek-v4.1-flash`），观察-决策-执行循环跑通，含步数预算、重复动作拦截与 trace 脱敏。
 **D3**：失败归因四分类、SSE 事件协议、`verdict` 与 `ok` 语义分离。
-**D4**：20 条分层评测集 + 断言 verifier + 评测 runner，四类 pass rate 可复现。
+**D4**：20 条分层评测集 + 断言 verifier + 评测 runner，四类 pass rate 可复现（19/20）。
+**D5**：演示页（步骤流 + 实时截图 + 人工确认点），不可逆动作会被代码拦住等审批。
 范围与决策见 [`docs/PROJECT-BRIEF.md`](docs/PROJECT-BRIEF.md)。
 
 ## 快速开始
@@ -59,6 +60,16 @@ summary.json     整次任务汇总
 5. 用断言 verifier 判定「真的完成了」，而不是「看起来点了」
 
 遇到不可逆操作（提交、删除、支付）时**暂停并请求人工确认** —— Agent 永远不自己按下提交。
+
+## 演示页（D5）
+
+```bash
+npm start            # 然后打开 http://localhost:3100
+```
+
+左边是步骤流（动作、结果、耗时、失败归因），右边是每步的证据截图，底部在遇到不可逆动作时会弹出确认条。
+
+人工确认点在代码里，不在提示词里：`src/agent/risk.ts` 命中「下单 / 支付 / 删除 / 发布 / 发送」等意图词，循环就停在 `confirm.request` 上，等 `POST /tasks/:id/confirm` 决议；超时按拒绝处理，判 `inconclusive`。模型没有绕过它的路径。
 
 ## 评测（D4）
 

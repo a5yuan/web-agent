@@ -4,10 +4,12 @@ import { ModelClient, type ChatMessage, type ToolSchema } from '../llm/model.cli
 import { TraceService } from '../trace/trace.service';
 import { ToolRegistry } from '../tools/tool.registry';
 import type { ToolResult } from '../types';
+import { ConfirmGateway } from './confirm';
 import { RunBus } from './events';
 import { observe } from './observation';
 import { feedbackBlock, observationBlock, systemPrompt, taskBlock } from './prompts';
 import { redactArgs } from './redact';
+import { assessRisk } from './risk';
 import { StepExecutor } from './step-executor';
 
 export type Verdict = 'passed' | 'failed' | 'inconclusive';
@@ -57,6 +59,7 @@ export class AgentLoop {
     private readonly trace: TraceService,
     private readonly browser: BrowserService,
     private readonly bus: RunBus,
+    private readonly confirms: ConfirmGateway,
   ) {}
 
   async run(task: string, opts: { maxSteps?: number; runId?: string } = {}): Promise<TaskRun> {
@@ -179,6 +182,42 @@ export class AgentLoop {
           continue;
         }
         lastSignature = signature;
+
+        // 不可逆动作前插入人工确认点：模型无权绕过，超时按拒绝
+        const risk = assessRisk(call.function.name, args as Record<string, unknown>);
+        if (risk.risky) {
+          this.bus.publish(runId, {
+            type: 'confirm.request',
+            index: stepNo,
+            action: call.function.name,
+            args: redactArgs(call.function.name, args),
+            keyword: risk.keyword,
+            reason: risk.reason,
+          });
+          const approved = await this.confirms.wait(runId);
+          this.bus.publish(runId, { type: 'confirm.resolved', index: stepNo, approved });
+          await this.trace.append({
+            runId,
+            index: stepNo,
+            action: 'confirm',
+            args: { keyword: risk.keyword, approved },
+            decisionReason: risk.reason,
+            url: observation.url,
+            title: observation.title,
+            ok: approved,
+            summary: approved ? 'human approved' : 'human denied / timeout',
+            failureClass: approved ? undefined : 'planning',
+            failureReason: approved ? undefined : '不可逆动作未获人工批准',
+            durationMs: 0,
+          });
+          if (!approved) {
+            reason = 'human denied irreversible action';
+            verdict = 'inconclusive';
+            answer = `已暂停：${risk.reason}，等待人工确认未获批准。`;
+            index += 1;
+            break;
+          }
+        }
 
         index += 1;
         const { record, result } = await this.executor.execute(
