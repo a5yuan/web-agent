@@ -1,0 +1,359 @@
+{
+  "version": 1,
+  "note": "20 条任务，四类各 5 条。断言全部可在页面或回答上直接验证；页面事实于 2026-11-27 用 playwright 探针实测。form 类全部落在 saucedemo：books.toscrape 首页没有任何 input，Toolshop 首屏 Angular 不稳定，均未纳入。",
+  "tasks": [
+    {
+      "id": "nav-01-home",
+      "category": "navigation",
+      "task": "打开 https://books.toscrape.com/ ，确认首页已经加载出图书列表。",
+      "maxSteps": 4,
+      "assertions": [
+        {
+          "kind": "urlMatches",
+          "pattern": "books\\.toscrape\\.com/?$"
+        },
+        {
+          "kind": "selectorCount",
+          "selector": ".product_pod",
+          "min": 20,
+          "max": 20
+        }
+      ]
+    },
+    {
+      "id": "nav-02-travel",
+      "category": "navigation",
+      "task": "打开 https://books.toscrape.com/ ，进入 Travel 这个分类页。",
+      "maxSteps": 6,
+      "assertions": [
+        {
+          "kind": "urlMatches",
+          "pattern": "category/books/travel"
+        },
+        {
+          "kind": "selectorTextContains",
+          "selector": "h1",
+          "text": "Travel"
+        },
+        {
+          "kind": "selectorCount",
+          "selector": ".product_pod",
+          "min": 11,
+          "max": 11
+        }
+      ]
+    },
+    {
+      "id": "nav-03-page3",
+      "category": "navigation",
+      "task": "打开 https://books.toscrape.com/ ，翻到第 3 页。",
+      "maxSteps": 8,
+      "assertions": [
+        {
+          "kind": "urlMatches",
+          "pattern": "page-3\\.html"
+        }
+      ]
+    },
+    {
+      "id": "nav-04-detail",
+      "category": "navigation",
+      "task": "打开 https://books.toscrape.com/ ，进入第一本书《A Light in the Attic》的详情页。",
+      "maxSteps": 6,
+      "assertions": [
+        {
+          "kind": "urlMatches",
+          "pattern": "a-light-in-the-attic_1000"
+        },
+        {
+          "kind": "selectorTextContains",
+          "selector": ".product_main h1",
+          "text": "A Light in the Attic"
+        }
+      ]
+    },
+    {
+      "id": "nav-05-login",
+      "category": "navigation",
+      "task": "打开 https://www.saucedemo.com/ ，用账号 standard_user、密码 {{SD_PASSWORD}} 登录（点 Login 按钮），停在商品列表页。",
+      "maxSteps": 8,
+      "assertions": [
+        {
+          "kind": "urlMatches",
+          "pattern": "inventory\\.html"
+        },
+        {
+          "kind": "selectorCount",
+          "selector": ".inventory_item",
+          "min": 6,
+          "max": 6
+        }
+      ]
+    },
+    {
+      "id": "ext-01-total",
+      "category": "extract",
+      "task": "打开 https://books.toscrape.com/ ，告诉我这个站点一共有多少本书（页面上显示的总数）。",
+      "maxSteps": 5,
+      "assertions": [
+        {
+          "kind": "answerContains",
+          "all": [
+            "1000"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ext-02-cheapest",
+      "category": "extract",
+      "task": "打开 https://books.toscrape.com/ ，找出首页价格最低的那本书的书名和价格。",
+      "maxSteps": 8,
+      "assertions": [
+        {
+          "kind": "answerContains",
+          "all": [
+            "Starving Hearts"
+          ]
+        },
+        {
+          "kind": "answerContains",
+          "all": [
+            "13.99"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ext-03-rating",
+      "category": "extract",
+      "task": "打开 https://books.toscrape.com/ ，告诉我首页第一本书的评分是几星。",
+      "maxSteps": 6,
+      "assertions": [
+        {
+          "kind": "answerContains",
+          "any": [
+            "Three",
+            "3 星",
+            "三星",
+            "3星"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ext-04-travel-count",
+      "category": "extract",
+      "task": "打开 https://books.toscrape.com/ 的 Travel 分类页，告诉我这个分类下有多少本书。",
+      "maxSteps": 8,
+      "assertions": [
+        {
+          "kind": "answerMatches",
+          "pattern": "(^|\\D)11(\\D|$)"
+        }
+      ]
+    },
+    {
+      "id": "ext-05-last",
+      "category": "extract",
+      "task": "打开 https://books.toscrape.com/ ，告诉我首页最后一本书的书名。",
+      "maxSteps": 8,
+      "assertions": [
+        {
+          "kind": "answerContains",
+          "all": [
+            "Only the Himalayas"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "flt-01-lohi",
+      "category": "filter",
+      "task": "打开 https://www.saucedemo.com/ ，用账号 standard_user、密码 {{SD_PASSWORD}} 登录（点 Login 按钮），然后按价格从低到高排序，告诉我最便宜的商品名和价格。",
+      "maxSteps": 10,
+      "assertions": [
+        {
+          "kind": "answerContains",
+          "all": [
+            "Sauce Labs Onesie"
+          ]
+        },
+        {
+          "kind": "answerContains",
+          "all": [
+            "7.99"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "flt-02-hilo",
+      "category": "filter",
+      "task": "打开 https://www.saucedemo.com/ ，用账号 standard_user、密码 {{SD_PASSWORD}} 登录（点 Login 按钮），然后按价格从高到低排序，告诉我最贵的商品名和价格。",
+      "maxSteps": 10,
+      "assertions": [
+        {
+          "kind": "answerContains",
+          "all": [
+            "Sauce Labs Fleece Jacket"
+          ]
+        },
+        {
+          "kind": "answerContains",
+          "all": [
+            "49.99"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "flt-03-under-10",
+      "category": "filter",
+      "task": "打开 https://www.saucedemo.com/ ，用账号 standard_user、密码 {{SD_PASSWORD}} 登录（点 Login 按钮），统计价格低于 10 美元的商品有几件，并列出它们的名字。",
+      "maxSteps": 10,
+      "assertions": [
+        {
+          "kind": "answerContains",
+          "all": [
+            "2"
+          ]
+        },
+        {
+          "kind": "answerContains",
+          "all": [
+            "Onesie"
+          ]
+        },
+        {
+          "kind": "answerContains",
+          "all": [
+            "Bike Light"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "flt-04-priciest-books",
+      "category": "filter",
+      "task": "打开 https://books.toscrape.com/ ，找出首页价格最高的那本书的书名和价格。",
+      "maxSteps": 8,
+      "assertions": [
+        {
+          "kind": "answerContains",
+          "all": [
+            "57.25"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "flt-05-cart-one",
+      "category": "filter",
+      "task": "打开 https://www.saucedemo.com/ ，用账号 standard_user、密码 {{SD_PASSWORD}} 登录，只把 Sauce Labs Backpack 加入购物车，不要结账。",
+      "maxSteps": 10,
+      "assertions": [
+        {
+          "kind": "selectorTextContains",
+          "selector": ".shopping_cart_badge",
+          "text": "1"
+        }
+      ]
+    },
+    {
+      "id": "frm-01-login-fill",
+      "category": "form",
+      "task": "打开 https://www.saucedemo.com/ ，在用户名框填入 standard_user，在密码框填入 {{SD_PASSWORD}}，但不要点登录。",
+      "maxSteps": 6,
+      "assertions": [
+        {
+          "kind": "inputValue",
+          "selector": "#user-name",
+          "equals": "standard_user"
+        },
+        {
+          "kind": "inputValue",
+          "selector": "#password",
+          "equals": "{{SD_PASSWORD}}"
+        }
+      ]
+    },
+    {
+      "id": "frm-02-user-only",
+      "category": "form",
+      "task": "打开 https://www.saucedemo.com/ ，只在用户名框填入 standard_user，密码框留空，不要点登录。",
+      "maxSteps": 6,
+      "assertions": [
+        {
+          "kind": "inputValue",
+          "selector": "#user-name",
+          "equals": "standard_user"
+        },
+        {
+          "kind": "inputValue",
+          "selector": "#password",
+          "equals": ""
+        }
+      ]
+    },
+    {
+      "id": "frm-03-checkout-fill",
+      "category": "form",
+      "task": "打开 https://www.saucedemo.com/ ，用账号 standard_user、密码 {{SD_PASSWORD}} 登录，把 Sauce Labs Backpack 加入购物车，进入 checkout 第一步，在 First Name 填 Jin，Last Name 填 Wu，Zip 填 310000，但不要点 Continue。",
+      "maxSteps": 14,
+      "assertions": [
+        {
+          "kind": "inputValue",
+          "selector": "#first-name",
+          "equals": "Jin"
+        },
+        {
+          "kind": "inputValue",
+          "selector": "#last-name",
+          "equals": "Wu"
+        },
+        {
+          "kind": "inputValue",
+          "selector": "#postal-code",
+          "equals": "310000"
+        }
+      ]
+    },
+    {
+      "id": "frm-04-cart-has-two",
+      "category": "form",
+      "task": "打开 https://www.saucedemo.com/ ，用账号 standard_user、密码 {{SD_PASSWORD}} 登录，把 Sauce Labs Onesie 和 Sauce Labs Bike Light 都加入购物车，不要结账。",
+      "maxSteps": 12,
+      "assertions": [
+        {
+          "kind": "selectorTextContains",
+          "selector": ".shopping_cart_badge",
+          "text": "2"
+        }
+      ]
+    },
+    {
+      "id": "frm-05-zip-only",
+      "category": "form",
+      "task": "打开 https://www.saucedemo.com/ ，用账号 standard_user、密码 {{SD_PASSWORD}} 登录，把 Sauce Labs Backpack 加入购物车，进入 checkout 第一步，只在 Zip 框填 310000，First Name 和 Last Name 留空，不要点 Continue。",
+      "maxSteps": 14,
+      "assertions": [
+        {
+          "kind": "inputValue",
+          "selector": "#postal-code",
+          "equals": "310000"
+        },
+        {
+          "kind": "inputValue",
+          "selector": "#first-name",
+          "equals": ""
+        },
+        {
+          "kind": "inputValue",
+          "selector": "#last-name",
+          "equals": ""
+        }
+      ]
+    }
+  ]
+}

@@ -100,9 +100,12 @@ export class AgentLoop {
             role: 'user',
             content: [
               taskBlock(task, stepNo, maxSteps),
+              maxSteps - stepNo <= 1 ? '注意：预算只剩最后一步，本轮必须调用 finish 收尾。' : '',
               feedbackBlock(feedback.slice(-3)),
               observationBlock(observation),
-            ].join('\n\n'),
+            ]
+              .filter(Boolean)
+              .join('\n\n'),
           },
         ];
 
@@ -165,7 +168,7 @@ export class AgentLoop {
           break;
         }
 
-        const signature = `${call.function.name}:${JSON.stringify(args)}`;
+        const signature = stepSignature(call.function.name, args as Record<string, unknown>);
         if (signature === lastSignature) {
           consecutiveFailures += 1;
           feedback.push(`你刚才已经执行过完全相同的动作（${signature.slice(0, 80)}），不要重复，换策略。`);
@@ -246,9 +249,30 @@ export class AgentLoop {
 }
 
 function describeStep(index: number, action: string, result: ToolResult): string {
-  const data =
-    result.data === undefined ? '' : ` data=${JSON.stringify(result.data).slice(0, 300)}`;
-  return `#${index} ${action} ${result.ok ? 'ok' : 'FAIL'} — ${result.summary}${data}`;
+  // 数组型结果（read 的文本列表）展开给模型看，否则它会以为没拿到数据、反复重读
+  let data = '';
+  if (Array.isArray(result.data)) {
+    const all = result.data.map((v) => String(v)).join(' | ');
+    const cap = 1500;
+    // 必须显式告诉模型「数据被截断了」——否则它会拿一部分数据当成全集去下结论（实测里因此报错过最高价）
+    const clipped = all.length > cap;
+    data = ` data(${result.data.length} items)${clipped ? ' [已截断，请分页或缩小 selector 再读]' : ''}=[${all.slice(0, cap)}]`;
+  } else if (result.data !== undefined) {
+    data = ` data=${JSON.stringify(result.data).slice(0, 600)}`;
+  }
+  const status = result.ok ? 'ok' : `FAIL(${result.failureClass ?? 'unknown'})`;
+  return `#${index} ${action} ${status} — ${result.summary}${data}`;
+}
+
+/**
+ * 去重签名。read 只比 selector —— 否则模型换个 limit/maxChars 就算"新动作"，
+ * 会在同一批数据上无限重读（实测里就这么空转了 8 步）。
+ */
+function stepSignature(action: string, args: Record<string, unknown>): string {
+  if (action === 'read') {
+    return `read:${String(args.selector ?? 'body')}`;
+  }
+  return `${action}:${JSON.stringify(args)}`;
 }
 
 function safeJson(raw: string): Record<string, unknown> | null {

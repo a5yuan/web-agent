@@ -10,6 +10,7 @@
 **D1**：5 个原子工具 + trace 落盘。
 **D2**：接入模型（本地 magpie 网关 / `auto/deepseek-v4.1-flash`），观察-决策-执行循环跑通，含步数预算、重复动作拦截与 trace 脱敏。
 **D3**：失败归因四分类、SSE 事件协议、`verdict` 与 `ok` 语义分离。
+**D4**：20 条分层评测集 + 断言 verifier + 评测 runner，四类 pass rate 可复现。
 范围与决策见 [`docs/PROJECT-BRIEF.md`](docs/PROJECT-BRIEF.md)。
 
 ## 快速开始
@@ -58,6 +59,29 @@ summary.json     整次任务汇总
 5. 用断言 verifier 判定「真的完成了」，而不是「看起来点了」
 
 遇到不可逆操作（提交、删除、支付）时**暂停并请求人工确认** —— Agent 永远不自己按下提交。
+
+## 评测（D4）
+
+```bash
+npm run eval                       # 20 条全量，约 10-18 分钟
+npm run eval -- --category form    # 只跑一类
+```
+
+评测集在 `evals/tasks.json`：navigation / extract / filter / form 各 5 条，每条带可在页面或回答上直接验证的断言。判定以断言为准，模型自报只在写不出断言时兜底。
+
+方法与已知短板见 [`docs/EVAL.md`](docs/EVAL.md)，最近一次报告在 `evals/reports/latest.md`。
+
+最近一次全量（2026-11-27）：
+
+| 类别 | pass rate |
+|:--|:--:|
+| navigation | 5/5（100%） |
+| extract | 5/5（100%） |
+| filter | 4/5（80%） |
+| form | 5/5（100%） |
+| **合计** | **19/20（95%）** |
+
+平均 6.0 步、约 1.3 万 token/任务、串行跑完约 12 分钟。唯一失败项是「首页最高价」，已定位为长列表数值比较时的漏项，不是取数失败。
 
 ## 服务接口（D3）
 

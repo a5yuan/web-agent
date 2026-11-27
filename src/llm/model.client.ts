@@ -39,7 +39,22 @@ export class ModelClient {
   private readonly model = process.env.MODEL_NAME ?? 'auto/deepseek-v4.1-flash';
   private readonly timeoutMs = Number(process.env.MODEL_TIMEOUT_MS ?? 60_000);
 
+  /** 超时/中断重试一次：模型网关偶尔会卡住，单次抖动不该让整个任务崩掉。 */
   async chat(messages: ChatMessage[], tools: ToolSchema[], temperature = 0.2): Promise<ChatResult> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        return await this.request(messages, tools, temperature);
+      } catch (err) {
+        lastError = err;
+        this.logger.warn(`model call failed (attempt ${attempt + 1}): ${describe(err)}`);
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 800));
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
+  }
+
+  private async request(messages: ChatMessage[], tools: ToolSchema[], temperature: number): Promise<ChatResult> {
     const started = Date.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -84,4 +99,10 @@ export class ModelClient {
       clearTimeout(timer);
     }
   }
+}
+
+function describe(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const firstLine = err.message.split(String.fromCharCode(10))[0];
+  return `${err.name}: ${firstLine}`;
 }

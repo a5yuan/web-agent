@@ -17,7 +17,15 @@ export class GotoTool implements Tool {
     if (!args?.url) {
       return { ok: false, summary: 'goto 缺少 url', error: 'missing url', failureClass: 'planning' };
     }
-    const res = await ctx.page.goto(args.url, { waitUntil: 'domcontentloaded' });
+    // 外部站点会抖（ERR_CONNECTION_CLOSED / 超时）。一次重试，比让整个任务判失败划算。
+    let res;
+    try {
+      res = await ctx.page.goto(args.url, { waitUntil: 'domcontentloaded' });
+    } catch (first) {
+      await new Promise((r) => setTimeout(r, 1_200));
+      res = await ctx.page.goto(args.url, { waitUntil: 'domcontentloaded' });
+      void first;
+    }
     await ctx.page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => undefined);
     const status = res?.status() ?? 0;
     return {
