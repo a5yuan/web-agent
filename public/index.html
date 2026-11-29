@@ -240,7 +240,7 @@ function finish(ev) {
     esc(ev.answer || '(无回答)');
   $('timeline').appendChild(box);
   $('timeline').scrollTop = $('timeline').scrollHeight;
-  $('foot').textContent = '结束：' + ev.reason + ' · 预算上限 ' + ev.stepCount + ' 步内完成';
+  $('foot').textContent = '结束：' + ev.reason + ' · 共 ' + ev.stepCount + ' 步';
   $('go').disabled = false;
   if (es) es.close();
 }
