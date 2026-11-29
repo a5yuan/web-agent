@@ -4,3 +4,4 @@ traces/
 .env
 *.log
 .DS_Store
+evals/reports/
