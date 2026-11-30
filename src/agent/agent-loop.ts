@@ -17,6 +17,7 @@ export type Verdict = 'passed' | 'failed' | 'inconclusive';
 export interface TaskRun {
   runId: string;
   dir: string;
+  task: string;
   /** 流程是否正常结束（能 finish）—— 与任务是否完成是两件事 */
   ok: boolean;
   /** 任务判定：done→passed / impossible→failed / 其他→inconclusive */
@@ -262,6 +263,7 @@ export class AgentLoop {
     const summary: TaskRun = {
       runId,
       dir,
+      task,
       ok,
       verdict,
       answer,

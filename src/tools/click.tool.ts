@@ -23,9 +23,15 @@ export class ClickTool implements Tool {
       const locator = resolveTarget(ctx.page, args);
       await locator.waitFor({ state: 'visible' });
       await locator.scrollIntoViewIfNeeded();
+      const box = await locator
+        .evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, w: r.width, h: r.height, vw: window.innerWidth, vh: window.innerHeight };
+        })
+        .catch(() => null);
       await locator.click();
       await ctx.page.waitForLoadState('domcontentloaded', { timeout: 5_000 }).catch(() => undefined);
-      return { ok: true, summary: `click ${describe(args)} ok`, data: { url: ctx.page.url() } };
+      return { ok: true, summary: `click ${describe(args)} ok`, data: { url: ctx.page.url(), box } };
     } catch (err) {
       return {
         ok: false,

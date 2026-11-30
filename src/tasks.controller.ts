@@ -12,6 +12,8 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { Observable } from 'rxjs';
 import { AgentLoop } from './agent/agent-loop';
 import { ConfirmGateway } from './agent/confirm';
@@ -35,16 +37,49 @@ export class TasksController {
   ) {}
 
   @Post()
-  create(@Body() body: { task?: string; maxSteps?: number }) {
-    const task = (body?.task ?? '').trim();
+  async create(@Body() body: { task?: string; maxSteps?: number; previousRunId?: string }) {
+    let task = (body?.task ?? '').trim();
     if (!task) throw new BadRequestException('task is required');
     if (task.length > 500) throw new BadRequestException('task too long');
+
+    // 追加指令：把上一次的结论和最后几步带进上下文。只继承「文字」，不继承页面状态
+    if (body?.previousRunId) {
+      const context = await this.previousContext(body.previousRunId);
+      if (context) task = `${context}
+
+---
+新指令（基于上面的上下文）：${task}`;
+    }
 
     const runId = this.trace.newRunId('task');
     this.bus.open(runId);
     void this.loop.run(task, { runId, maxSteps: body?.maxSteps }).catch(() => undefined);
 
     return { runId, events: `/tasks/${runId}/events` };
+  }
+
+  private async previousContext(runId: string): Promise<string | null> {
+    if (!this.trace.isSafeRunId(runId)) return null;
+    const dir = path.join(process.env.TRACE_DIR ?? path.resolve(process.cwd(), 'traces'), runId);
+    try {
+      const summary = JSON.parse(await readFile(path.join(dir, 'summary.json'), 'utf8'));
+      const lines = (await readFile(path.join(dir, 'trace.jsonl'), 'utf8'))
+        .split(String.fromCharCode(10))
+        .filter(Boolean)
+        .slice(-3)
+        .map((line) => {
+          const r = JSON.parse(line);
+          return `#${r.index} ${r.action} ${r.ok ? 'ok' : 'FAIL'} — ${r.summary}`;
+        });
+      const nl = String.fromCharCode(10);
+      return [
+        `上一次任务：${summary.task ?? ''}`,
+        `结论（${summary.verdict ?? ''}）：${(summary.answer ?? '').slice(0, 600)}`,
+        `最后几步：${nl}${lines.join(nl)}`,
+      ].join(nl);
+    } catch {
+      return null;
+    }
   }
 
   @Sse(':runId/events')

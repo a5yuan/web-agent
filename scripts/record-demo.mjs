@@ -20,7 +20,7 @@ const context = await browser.newContext({
   deviceScaleFactor: 1,
 });
 const page = await context.newPage();
-await page.goto('http://localhost:3100/', { waitUntil: 'domcontentloaded' });
+await page.goto(process.env.UI_URL ?? 'http://localhost:3100/', { waitUntil: 'domcontentloaded' });
 await page.fill('#task', task);
 await page.click('#go');
 
@@ -38,7 +38,8 @@ await snap();
 while (!done && Date.now() - started < 90_000) {
   await page.waitForTimeout(interval);
   await snap();
-  done = (await page.locator('.answer').count()) > 0;
+  // 新界面把结论渲染成 .msg.agent，同时按钮会解除禁用
+  done = (await page.locator('.msg.agent .tag').count()) > 0;
 }
 
 // 结尾多停两帧，让最终结果留在画面上

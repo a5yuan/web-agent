@@ -62,6 +62,8 @@ export interface TraceRecord {
   durationMs: number;
   observationFile?: string;
   evidenceFile?: string;
+  /** 被操作元素在视口中的位置，前端用来画高亮框 */
+  targetBox?: { x: number; y: number; w: number; h: number; vw: number; vh: number } | null;
 }
 
 export interface RunSummary {

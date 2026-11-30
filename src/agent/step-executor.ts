@@ -76,6 +76,7 @@ export class StepExecutor {
       durationMs,
       observationFile,
       evidenceFile,
+      targetBox: (result.data as any)?.box ?? null,
     };
     await this.trace.append(record);
     this.logger.log(
