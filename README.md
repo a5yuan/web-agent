@@ -53,6 +53,18 @@ summary.json     整次任务汇总
 
 两条任务都是模型自己决定的动作序列，没有硬编码步骤。多步任务约 1.4 万输入 token / 次，这是后续做成本优化的基线。
 
+## 它和别的自动化工具差在哪
+
+Playwright 早就能点按钮，RPA 十年前就在点。这个项目的差异不在「能操作」，在**操作过程被管住**：观察裁剪、代码强制的步数预算、失败四归因、`ok`（流程收尾）与 `verdict`（任务成败）分离、不可逆动作的代码级确认点。
+
+| | 它提供什么 | 差在哪 |
+|:--|:--|:--|
+| **Playwright MCP** | 72 个浏览器原语给任意模型用 | 没有预算、没有归因、没有判定、没有评测集 —— **它给手，这个项目给控制器和记分板** |
+| **RPA**（UiPath / 影刀） | 录制固定流程后原样回放 | 先编译再运行，流程一变就重录；适合高频固定流程，不适合长尾请求 |
+| **browser-use / Skyvern** | 开放网页的视觉泛化 | 优化「陌生站点也能跑」，本项目优化「已知系统里跑完能审计」 |
+
+完整论证与面试口条见 [`docs/POSITIONING.md`](docs/POSITIONING.md)，取舍记录见 [ADR-0004](docs/adr/0004-optimize-for-auditability-not-generality.md)。
+
 ## 它做什么
 
 给定一个自然语言任务（例如「在 Toolshop 里筛选出 Pliers 类目下价格低于 20 的商品，列出前三名的名字和价格」），Agent 会：
@@ -151,6 +163,7 @@ scripts/
 |:--|:--|
 | [PROJECT-BRIEF.md](docs/PROJECT-BRIEF.md) | 立项：目标、范围、决策、一周排期、DoD |
 | [GLOSSARY.md](GLOSSARY.md) | 术语表：任务、观察、原子动作、判定、pass rate |
+| [POSITIONING.md](docs/POSITIONING.md) | 与 RPA / Playwright MCP / 通用 Agent 的差异，以及不做什么 |
 | [docs/adr/](docs/adr/) | 架构决策记录 |
 
 ## License
