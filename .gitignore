@@ -5,3 +5,4 @@ traces/
 *.log
 .DS_Store
 evals/reports/
+docs/screens/frames/
