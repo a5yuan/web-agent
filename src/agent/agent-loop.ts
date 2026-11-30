@@ -309,7 +309,11 @@ function describeStep(index: number, action: string, result: ToolResult): string
  */
 function stepSignature(action: string, args: Record<string, unknown>): string {
   if (action === 'read') {
-    return `read:${String(args.selector ?? 'body')}`;
+    // 聚合/排序是不同的「意图」，允许在同一 selector 上追加一次，但不允许反复重读
+    const mode = [args.aggregate, args.sort, args.numeric ? 'numeric' : '']
+      .filter(Boolean)
+      .join('/');
+    return `read:${String(args.selector ?? 'body')}:${mode}`;
   }
   return `${action}:${JSON.stringify(args)}`;
 }

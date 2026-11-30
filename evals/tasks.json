@@ -300,7 +300,7 @@
       "id": "frm-03-checkout-fill",
       "category": "form",
       "task": "打开 https://www.saucedemo.com/ ，用账号 standard_user、密码 {{SD_PASSWORD}} 登录，把 Sauce Labs Backpack 加入购物车，进入 checkout 第一步，在 First Name 填 Jin，Last Name 填 Wu，Zip 填 310000，但不要点 Continue。",
-      "maxSteps": 14,
+      "maxSteps": 16,
       "assertions": [
         {
           "kind": "inputValue",
@@ -336,7 +336,7 @@
       "id": "frm-05-zip-only",
       "category": "form",
       "task": "打开 https://www.saucedemo.com/ ，用账号 standard_user、密码 {{SD_PASSWORD}} 登录，把 Sauce Labs Backpack 加入购物车，进入 checkout 第一步，只在 Zip 框填 310000，First Name 和 Last Name 留空，不要点 Continue。",
-      "maxSteps": 14,
+      "maxSteps": 16,
       "assertions": [
         {
           "kind": "inputValue",

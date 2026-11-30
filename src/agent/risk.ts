@@ -1,9 +1,13 @@
 /**
- * 风险动作识别。只看意图词，不看站点 —— 换站点也成立。
- * 命中就必须走人工确认点，模型没有权限绕过。
+ * 只拦「真的收不回来」的动作。
+ *
+ * 曾经把 checkout 也拦了，结果「进入结算页」这种纯导航被挡住 —— 门槛设错的代价和设太低一样大：
+ * 拦得太宽，Agent 连正常流程都走不完。
+ *
+ * 注意 finish 是裸词匹配：saucedemo 的最终下单按钮就叫 "Finish"，不拦它等于不设防。
  */
 const RISK_PATTERN =
-  /place\s*order|submit\s*order|pay|payment|checkout|purchase|delete|remove\s*account|confirm\s*order|send\s*message|publish|提交|支付|下单|删除|发布|发送/i;
+  /place\s*order|submit\s*order|finish\s*order|complete\s*order|confirm\s*order|order\s*now|pay\s*now|make\s*payment|purchase|delete\s*account|remove\s*account|publish|\bfinish\b|提交订单|确认下单|立即支付|支付|下单|删除|发布|发送/i;
 
 export interface RiskHit {
   risky: boolean;

@@ -16,6 +16,7 @@ export function systemPrompt(maxSteps: number): string {
     '4. 信息够了就调用 finish，把结果写进 answer。不要为了多走几步而空转。',
     '5. 如果工具报错，先判断是定位问题还是观察不足，再换策略；同样的动作同样的参数不要重试超过一次。',
     '6. read 返回的数据已经在「最近几步」里了，不要为了同一个 selector 反复读取，也不要换 limit 重读。数据够了就直接算、直接 finish。',
+    '6b. 需要比大小（最高价、最低价、数量统计）时，用 read 的 numeric + aggregate（max/min/sum/avg）或 sort，让工具算，不要自己在一长串数字里挑。',
     `7. 步数预算 ${maxSteps}，超预算会被强制终止并判为失败。`,
   ].join('\n');
 }

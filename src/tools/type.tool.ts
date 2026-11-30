@@ -7,7 +7,8 @@ import { message } from './click.tool';
 export class TypeTool implements Tool {
   name = 'type';
   description =
-    '把文本填入输入框（覆盖原值）。只填不提交 —— 提交必须由人工确认点放行，本工具没有提交能力。';
+    '把文本填入输入框（覆盖原值）；目标若是下拉框（<select>），自动切换为「按选项文本选择」，传 value 写选项文字即可。' +
+    '只填不提交 —— 提交必须由人工确认点放行，本工具没有提交能力。';
   inputSchema = {
     type: 'object',
     properties: {
@@ -27,6 +28,19 @@ export class TypeTool implements Tool {
     try {
       const locator = resolveTarget(ctx.page, args);
       await locator.waitFor({ state: 'visible' });
+
+      // 下拉框不能 fill：按选项文本选择，失败再退回按 value 选择
+      const tag = await locator.evaluate((el) => el.tagName.toLowerCase()).catch(() => '');
+      if (tag === 'select') {
+        try {
+          await locator.selectOption({ label: args.value });
+        } catch {
+          await locator.selectOption(args.value);
+        }
+        const chosen = await locator.evaluate((el: any) => el.selectedOptions?.[0]?.text ?? '');
+        return { ok: true, summary: `selected "${args.value}" (now "${chosen}")`, data: { value: args.value, chosen } };
+      }
+
       await locator.fill(args.value);
       return { ok: true, summary: `filled ${args.value.length} chars`, data: { value: args.value } };
     } catch (err) {
