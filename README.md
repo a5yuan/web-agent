@@ -77,9 +77,11 @@ Playwright 早就能点按钮，RPA 十年前就在点。这个项目的差异�
 
 遇到不可逆操作（提交、删除、支付）时**暂停并请求人工确认** —— Agent 永远不自己按下提交。
 
-一次执行的六个瞬间（静态版，方便逐帧看）：
+静态两张（方便逐帧看）：执行中，右侧框出正在操作的元素；结束后，左栏给出判定与结论。
 
-![一次真实执行的六步截图](docs/screens/demo-steps.jpg)
+| 执行中 | 结束后 |
+|:--|:--|
+| ![执行中](docs/screens/ui-live.png) | ![结束后](docs/screens/ui-done.png) |
 
 ## 人工确认点长什么样
 
@@ -87,7 +89,7 @@ Playwright 早就能点按钮，RPA 十年前就在点。这个项目的差异�
 
 ![遇到不可逆动作时暂停](docs/screens/03-confirm.png)
 
-<sub>图为一次真实拦截（早期版本，`checkout` 当时还在词表里）。之后词表被收窄过一轮：`checkout`、`Continue` 这类纯导航不拦，只拦 `place order` / `pay` / `finish` / `delete` / `publish`。最后那类动作同时受提示词与代码双重约束 —— 实测中模型往往在提示词这层就先停下并报告 `blocked`，代码这层是兜底。</sub>
+<sub>这张截图拍自早期单栏界面 —— 确认逻辑没变，只是布局改成了左右分栏，所以不再重拍。词表后来也收窄过一轮：`checkout`、`Continue` 这类纯导航不拦，只拦 `place order` / `pay` / `finish` / `delete` / `publish`。</sub>
 
 ## 界面
 
