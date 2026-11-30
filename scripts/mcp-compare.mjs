@@ -10,6 +10,7 @@
  * - MCP 侧没有做任何提示词调优，模型拿到的是 MCP 原生的工具名和 schema
  */
 import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
 
 const TASK = process.argv[2] ?? '打开 https://books.toscrape.com/ ，找出首页价格最低的书名和价格';
 const MAX_STEPS = Number(process.argv[3] ?? 8);
@@ -188,6 +189,11 @@ try {
   summary.error = String(err).slice(0, 300);
 } finally {
   child.kill();
-  console.log(JSON.stringify(summary, null, 2));
+  // 结果自动落盘，避免手工转录出错
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  mkdirSync('evals/comparisons', { recursive: true });
+  const file = `evals/comparisons/mcp-${stamp}.json`;
+  writeFileSync(file, JSON.stringify({ ...summary, impl: 'playwright-mcp' }, null, 2), 'utf8');
+  console.log(JSON.stringify({ ...summary, savedTo: file }, null, 2));
   process.exit(0);
 }

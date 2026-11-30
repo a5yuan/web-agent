@@ -1,0 +1,62 @@
+{
+  "experiment": "mcp-vs-self",
+  "date": "2026-11-30",
+  "model": "auto/deepseek-v4.1-flash",
+  "gateway": "http://127.0.0.1:3425/v1",
+  "task": "打开 https://books.toscrape.com/ ，找出首页价格最低的书名和价格",
+  "maxSteps": 8,
+  "fairness": [
+    "同一模型、同一句任务、同样 8 步上限",
+    "两边都能调用 finish 收尾",
+    "MCP 侧未做任何提示词调优，使用其原生工具名与 schema"
+  ],
+  "results": {
+    "playwrightMcp": {
+      "impl": "Playwright MCP (@playwright/mcp, headless, isolated)",
+      "steps": 3,
+      "usage": {
+        "prompt": 16660,
+        "completion": 364,
+        "cached": 10496
+      },
+      "totalTokens": 17024,
+      "durationMs": 20925,
+      "toolErrors": 0,
+      "correct": true,
+      "source": "node scripts/mcp-compare.mjs（手工记录，脚本未写盘）"
+    },
+    "self": {
+      "impl": "web-agent (this repo)",
+      "runId": "task-2026-11-30T01-50-57-471Z-mdvj",
+      "traceDir": "traces\\task-2026-11-30T01-50-57-471Z-mdvj",
+      "steps": 4,
+      "verdict": "passed",
+      "usage": {
+        "prompt": 12489,
+        "completion": 1160,
+        "cached": 5376,
+        "calls": 4
+      },
+      "totalTokens": 13649,
+      "durationMs": 23745,
+      "answerExcerpt": "首页（第 1 页，共 20 本书）中价格最低的书：\n\n- 书名：Starving Hearts (Triangular Trade Trilogy, #1)\n- 价格：£13.99\n\n对比依据：读取首页全部 20 个 .product_pod 的价格并用 min 聚合，最小值 13.99（第 11 本），次低为 Set Me Free £17.46、The Coming Woman £17.93。"
+    }
+  },
+  "toolSurface": {
+    "playwrightMcp": {
+      "tools": 25,
+      "schemaChars": 21199,
+      "snapshotChars": 32648
+    },
+    "self": {
+      "tools": 5,
+      "schemaCharsApprox": 1200,
+      "observationCapChars": 6000
+    }
+  },
+  "caveats": [
+    "样本为 1 条任务 × 1 次运行，不构成统计结论",
+    "MCP 的 token 数由脚本内 usage 累计，脚本未把结果写盘，此处为同一目录下脚本输出的转录",
+    "两边的观测口径不同：MCP 快照未裁剪，本项目截断到 6000 字符"
+  ]
+}

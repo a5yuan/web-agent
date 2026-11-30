@@ -80,7 +80,9 @@ MCP 把浏览器原语暴露成工具给任意模型用，生态最通用。但�
 
 **样本只有 1 条任务 1 次运行，不能当统计结论。** 但方向清楚：想靠“省 token”当卖点站不住，靠“可审计、可判定、可拦截”才站得住。
 
-复现：`node scripts/mcp-compare.mjs "<任务>"` 与 `node dist/scripts/run-task.js "<任务>"`。
+原始数据落盘在 [`evals/comparisons/2026-11-30-mcp-vs-self.json`](../evals/comparisons/2026-11-30-mcp-vs-self.json)：两边的步数、token、耗时、工具面体积，以及这次的公平性说明和 caveats（含“MCP 侧数字为脚本输出转录”这条）。
+
+复现：`node scripts/mcp-compare.mjs "<任务>"`（结果自动写进 `evals/comparisons/`）与 `node dist/scripts/run-task.js "<任务>"`。
 
 ## 5. 面试口条
 
