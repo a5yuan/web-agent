@@ -89,8 +89,21 @@
   #shot { max-width: 100%; max-height: 100%; display: none; }
   #stageHint { color: var(--muted); font-size: 12px; padding: 20px; text-align: center; }
   #box {
-    position: absolute; border: 2px solid #ffb020; border-radius: 4px; display: none;
-    box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; transition: all .15s ease-out;
+    position: absolute; border: 2px solid #ff4d4f; border-radius: 4px; display: none;
+    box-shadow: 0 0 0 1px rgba(255,77,79,.65), 0 0 0 9999px rgba(0,0,0,.35);
+    pointer-events: none; transition: all .15s ease-out;
+  }
+  #stage { cursor: zoom-in; }
+  #lightbox {
+    position: fixed; inset: 0; background: rgba(6,8,12,.94); display: none;
+    align-items: center; justify-content: center; z-index: 40; cursor: zoom-out; padding: 24px;
+  }
+  #lightbox.on { display: flex; }
+  #lightbox img { max-width: 100%; max-height: 100%; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  #lightbox .bar {
+    position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+    color: #cfd6e3; font-size: 12px; background: #1b202a; border: 1px solid #2a3140;
+    padding: 6px 12px; border-radius: 999px;
   }
   #steps { max-height: 42%; overflow: auto; border-top: 1px solid var(--line); }
   .step { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; padding: 7px 12px; align-items: start; }
@@ -162,6 +175,8 @@
 </main>
 
 <footer class="meta" id="foot">不可逆动作会停下来等人工确认 · trace 落在本地 traces/</footer>
+
+<div id="lightbox"><div class="bar">点击任意位置或按 Esc 关闭</div><img id="lightboxImg" alt="" /></div>
 
 <div id="drawer">
   <div class="sec-head"><span>历史运行</span><button class="ghost" id="closeDrawer">关闭</button></div>
@@ -235,7 +250,7 @@ function handle(ev) {
       break;
     case 'step.end':
       addStep(ev);
-      if (ev.ok) showShot(ev.index);
+      if (ev.ok) showShot(ev.index, ev.targetBox || null);
       break;
     case 'confirm.request':
       $('confirmText').textContent = ev.reason + ' · 动作：' + ev.action;
@@ -268,23 +283,44 @@ function addStep(ev, screenshot) {
   return row;
 }
 
-function showShot(index, box) {
+function showShot(index, box, beforeUrl) {
   const img = $('shot');
   const runId = state.runId;
-  img.onload = () => { img.style.display = 'block'; $('stageHint').style.display = 'none'; drawBox(box); };
-  img.src = '/tasks/' + runId + '/steps/step-' + String(index).padStart(2, '0') + '.png?t=' + Date.now();
+  const pad = String(index).padStart(2, '0');
+  const afterUrl = '/tasks/' + runId + '/steps/step-' + pad + '.png?t=' + Date.now();
+  const preUrl = beforeUrl || ('/tasks/' + runId + '/steps/step-' + pad + '-before.png?t=' + Date.now());
+
+  state.currentBox = box || null;
+  // 等两帧再画：图片刚 display:block 时布局还没稳定，量出来的 rect 是旧的
+  const onOk = () => {
+    img.style.display = 'block';
+    $('stageHint').style.display = 'none';
+    requestAnimationFrame(() => requestAnimationFrame(() => drawBox(state.currentBox)));
+  };
+
+  img.onload = onOk;
+  // 老数据没有动作前快照，退回动作后的那张
+  img.onerror = () => {
+    img.onerror = null;
+    img.onload = onOk;
+    img.src = afterUrl;
+  };
+  img.src = preUrl;
 }
 
 function drawBox(box) {
   const el = $('box');
   const img = $('shot');
-  if (!box || !img.naturalWidth) { el.style.display = 'none'; return; }
-  const scale = img.clientWidth / (box.vw || img.naturalWidth);
-  const offsetX = img.offsetLeft;
-  const offsetY = img.offsetTop;
+  if (!box || !img.naturalWidth || img.style.display === 'none') { el.style.display = 'none'; return; }
+
+  // 用两张 rect 相减：img 在 stage 里是居中的，offsetLeft 不可靠
+  const imgRect = img.getBoundingClientRect();
+  const stageRect = $('stage').getBoundingClientRect();
+  const scale = imgRect.width / (box.vw || img.naturalWidth);
+
   el.style.display = 'block';
-  el.style.left = (offsetX + box.x * scale) + 'px';
-  el.style.top = (offsetY + box.y * scale) + 'px';
+  el.style.left = (imgRect.left - stageRect.left + box.x * scale) + 'px';
+  el.style.top = (imgRect.top - stageRect.top + box.y * scale) + 'px';
   el.style.width = Math.max(6, box.w * scale) + 'px';
   el.style.height = Math.max(6, box.h * scale) + 'px';
 }
@@ -358,7 +394,7 @@ async function replayRun(runId) {
       row.onclick = () => {
         document.querySelectorAll('.step').forEach((n) => n.classList.remove('cur'));
         row.classList.add('cur');
-        showShot(s.index, s.targetBox);
+        showShot(s.index, s.targetBox, s.beforeScreenshot);
       };
     }
   });
@@ -369,7 +405,7 @@ async function replayRun(runId) {
     '\n\n' + esc(data.answer || '(无回答)');
   $('chat').appendChild(div);
   const last = [...data.steps].reverse().find((s) => s.screenshot);
-  if (last) showShot(last.index, last.targetBox);
+  if (last) showShot(last.index, last.targetBox, last.beforeScreenshot);
   $('foot').textContent = '回放模式 · 点击左侧任一步骤可看当时的截图';
 }
 
@@ -396,10 +432,18 @@ $('newChat').onclick = () => {
   $('stageHint').style.display = 'block'; $('box').style.display = 'none';
   $('runLabel').textContent = '—'; $('go').disabled = false;
 };
-window.addEventListener('resize', () => {
-  const cur = document.querySelector('.step.cur');
-  if (cur) { /* 重绘高亮框 */ }
+/* ---------- 放大查看 ---------- */
+$('stage').addEventListener('click', () => {
+  const img = $('shot');
+  if (!img.src || img.style.display === 'none') return;
+  $('lightboxImg').src = img.src;
+  $('lightbox').classList.add('on');
 });
+$('lightbox').addEventListener('click', () => $('lightbox').classList.remove('on'));
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') $('lightbox').classList.remove('on');
+});
+window.addEventListener('resize', () => drawBox(state.currentBox));
 
 function esc(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -29,6 +29,9 @@ export class StepExecutor {
     const tool = this.tools.get(step.action);
     const t0 = Date.now();
 
+    // 动作发生之前先拍一张：高亮框量的是这一瞬间的页面，跟「事后的页面」往往不是同一个
+    const beforeBuf = await page.screenshot({ type: 'png', fullPage: false }).catch(() => null);
+
     const result: ToolResult = tool
       ? await tool.execute(step.args, { page, runId, stepIndex: index, trace: this.trace })
       : {
@@ -52,6 +55,11 @@ export class StepExecutor {
     const observationFile = await this.trace
       .saveObservation(runId, index, observation)
       .catch(() => undefined);
+    const beforeFile = beforeBuf
+      ? await this.trace
+          .saveScreenshot(runId, index, beforeBuf, 'before')
+          .catch(() => undefined)
+      : undefined;
     const evidenceFile =
       step.action === 'screenshot'
         ? undefined
@@ -76,6 +84,7 @@ export class StepExecutor {
       durationMs,
       observationFile,
       evidenceFile,
+      beforeFile,
       targetBox: (result.data as any)?.box ?? null,
     };
     await this.trace.append(record);

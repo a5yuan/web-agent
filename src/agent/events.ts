@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 export type AgentEvent =
   | { type: 'run.start'; runId: string; task: string; maxSteps: number; at: string }
   | { type: 'decision'; index: number; action: string; reason: string }
-  | { type: 'step.end'; index: number; action: string; ok: boolean; summary: string; error?: string; failureClass?: string; failureReason?: string; durationMs: number; url: string }
+  | { type: 'step.end'; index: number; action: string; ok: boolean; summary: string; error?: string; failureClass?: string; failureReason?: string; durationMs: number; url: string; targetBox?: unknown; hasBefore?: boolean }
   | { type: 'observation'; index: number; url: string; title: string; chars: number; truncated: boolean }
   | { type: 'confirm.request'; index: number; action: string; args: unknown; keyword: string; reason: string }
   | { type: 'confirm.resolved'; index: number; approved: boolean }

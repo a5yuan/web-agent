@@ -97,6 +97,8 @@ export class RunsController {
         decisionReason: r.decisionReason,
         targetBox: r.targetBox ?? null,
         screenshot: r.evidenceFile ? `/tasks/${runId}/steps/${r.evidenceFile}` : null,
+        // 动作前的快照：高亮框画在这张上才对得上
+        beforeScreenshot: r.beforeFile ? `/tasks/${runId}/steps/${r.beforeFile}` : null,
       };
     });
 

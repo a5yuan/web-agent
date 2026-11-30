@@ -41,8 +41,9 @@ export class TraceService {
     return name;
   }
 
-  async saveScreenshot(runId: string, index: number, buffer: Buffer): Promise<string> {
-    const name = `step-${pad(index)}.png`;
+  async saveScreenshot(runId: string, index: number, buffer: Buffer, suffix = ''): Promise<string> {
+    const tail = suffix === 'before' ? '-before' : '';
+    const name = `step-${pad(index)}${tail}.png`;
     await writeFile(path.join(this.root, runId, name), buffer);
     return name;
   }
@@ -52,10 +53,18 @@ export class TraceService {
     return /^[a-zA-Z0-9._-]{1,120}$/.test(runId);
   }
 
-  screenshotPath(runId: string, index: number): string | null {
+  screenshotPath(runId: string, index: number, suffix = ''): string | null {
     if (!this.isSafeRunId(runId)) return null;
     if (!Number.isInteger(index) || index < 1 || index > 999) return null;
-    return path.join(this.root, runId, `step-${String(index).padStart(2, '0')}.png`);
+    const tail = suffix === 'before' ? '-before' : '';
+    return path.join(this.root, runId, `step-${String(index).padStart(2, '0')}${tail}.png`);
+  }
+
+  /** 通用证据文件名校验：step-01.png / step-01-before.png */
+  evidenceName(name: string): { index: number; suffix: string } | null {
+    const m = /^step-(\d{2})(-before)?\.png$/.exec(name);
+    if (!m) return null;
+    return { index: Number(m[1]), suffix: m[2] ? 'before' : '' };
   }
 
   async saveSummary(runId: string, summary: unknown): Promise<void> {

@@ -62,6 +62,8 @@ export interface TraceRecord {
   durationMs: number;
   observationFile?: string;
   evidenceFile?: string;
+  /** 动作执行前的快照 —— 高亮框对应的是这一刻的页面 */
+  beforeFile?: string;
   /** 被操作元素在视口中的位置，前端用来画高亮框 */
   targetBox?: { x: number; y: number; w: number; h: number; vw: number; vh: number } | null;
 }

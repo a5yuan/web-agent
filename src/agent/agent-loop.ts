@@ -242,6 +242,8 @@ export class AgentLoop {
           failureReason: record.failureReason,
           durationMs: record.durationMs,
           url: record.url,
+          targetBox: record.targetBox ?? null,
+          hasBefore: Boolean(record.beforeFile),
         });
 
         feedback.push(describeStep(index, call.function.name, result));

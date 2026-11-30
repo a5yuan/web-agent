@@ -106,9 +106,9 @@ export class TasksController {
 
   @Get(':runId/steps/:file')
   step(@Param('runId') runId: string, @Param('file') file: string, @Res() res: Response) {
-    const match = /^step-(\d{2})\.png$/.exec(file);
-    if (!match) throw new BadRequestException('bad step file name');
-    const filePath = this.trace.screenshotPath(runId, Number(match[1]));
+    const parsed = this.trace.evidenceName(file);
+    if (!parsed) throw new BadRequestException('bad step file name');
+    const filePath = this.trace.screenshotPath(runId, parsed.index, parsed.suffix);
     if (!filePath || !existsSync(filePath)) throw new NotFoundException('screenshot not found');
     res.type('png').sendFile(filePath);
   }
