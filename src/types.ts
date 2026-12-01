@@ -37,6 +37,8 @@ export interface PlannedStep {
 
 export interface Observation {
   url: string;
+  /** 模型上一次看到的 URL；仅当它与当前 url 不同时存在 */
+  urlChangedFrom?: string;
   title: string;
   aria: string;
   truncated: boolean;

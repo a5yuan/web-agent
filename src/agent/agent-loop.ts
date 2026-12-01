@@ -78,6 +78,7 @@ export class AgentLoop {
     const started = Date.now();
 
     let index = 0;
+    let previousUrl: string | undefined;
     let consecutiveFailures = 0;
     let lastSignature = '';
     let ok = false;
@@ -88,7 +89,8 @@ export class AgentLoop {
     try {
       while (index < maxSteps) {
         const stepNo = index + 1;
-        const observation = await observe(page);
+        const observation = await observe(page, previousUrl);
+        previousUrl = observation.url;
         this.bus.publish(runId, {
           type: 'observation',
           index: stepNo,

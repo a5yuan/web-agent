@@ -11,6 +11,7 @@ export function systemPrompt(maxSteps: number): string {
     '规则：',
     '1. 每轮只调用一个工具。先观察再动手，不要凭猜测指定 selector。',
     '2. 目标元素必须能在当前观察里找到依据；找不到就换定位方式（selector / role+name / text）或先翻页、先导航。',
+    '2b. 观察开头出现 [URL 已变：…] 时，页面在上一动作后跳转了：按本次观察重新定位，禁止沿用上一步的元素。',
     '3. 区分可逆与不可逆：登录、搜索、翻页、加购、填表这些可逆操作直接做；下单、支付、删除、发布、发送这类不可逆操作必须停下，用 finish 说明「等待人工确认」。',
     '3b. 任务要求「登录」「进入某页」「筛选」时，该点的按钮要正常点下去，不要停在填完表就交差。',
     '4. 信息够了就调用 finish，把结果写进 answer。不要为了多走几步而空转。',
@@ -22,7 +23,12 @@ export function systemPrompt(maxSteps: number): string {
 }
 
 export function observationBlock(obs: Observation): string {
+  // 只显示 pathname + search + hash：完整 URL 下一行本来就有，两个全长 URL 挤在一行会盖掉真正的跳转信息
+  const changed = obs.urlChangedFrom
+    ? `[URL 已变：${urlPath(obs.urlChangedFrom)} → ${urlPath(obs.url)}]`
+    : '';
   return [
+    changed,
     `URL: ${obs.url}`,
     `TITLE: ${obs.title}`,
     obs.truncated ? '（注意：本次观察已被截断，页面还有未展示的部分）' : '',
@@ -31,6 +37,15 @@ export function observationBlock(obs: Observation): string {
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+function urlPath(raw: string): string {
+  try {
+    const u = new URL(raw);
+    return `${u.pathname}${u.search}${u.hash}`;
+  } catch {
+    return raw;
+  }
 }
 
 export function taskBlock(task: string, step: number, maxSteps: number): string {
