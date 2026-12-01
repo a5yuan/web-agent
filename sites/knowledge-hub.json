@@ -33,7 +33,7 @@
         "passwordEnv": "KB_ADMIN_PASSWORD"
       },
       "member": {
-        "username": "li",
+        "username": "zhangsan",
         "passwordEnv": "KB_MEMBER_PASSWORD"
       }
     }

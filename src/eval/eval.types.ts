@@ -1,4 +1,9 @@
-export type Category = 'navigation' | 'extract' | 'filter' | 'form';
+/**
+ * 分类不再枚举：20 条基线用 navigation/extract/filter/form，
+ * 知识库回归集用 auth/documents/review/permission/search/qa/graph。
+ * 枚举会把"加一份新任务集"变成"改类型定义"。
+ */
+export type Category = string;
 
 export type Assertion =
   | { kind: 'urlMatches'; pattern: string }
@@ -42,6 +47,6 @@ export interface EvalReport {
   finishedAt: string;
   total: number;
   passed: number;
-  byCategory: Record<Category, { total: number; passed: number }>;
+  byCategory: Record<string, { total: number; passed: number }>;
   results: TaskResult[];
 }

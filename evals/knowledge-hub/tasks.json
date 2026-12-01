@@ -9,10 +9,16 @@
       "category": "auth",
       "assertLevel": "loose",
       "maxSteps": 8,
-      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 wrong_password_123 登录，然后告诉我是否登录成功",
+      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_WRONG_PASSWORD}} 登录，然后告诉我是否登录成功",
       "assertions": [
-        { "kind": "urlMatches", "pattern": "/login$" },
-        { "kind": "answerContains", "text": "失败" }
+        {
+          "kind": "urlMatches",
+          "pattern": "/login$"
+        },
+        {
+          "kind": "answerContains",
+          "text": "失败"
+        }
       ]
     },
     {
@@ -21,7 +27,12 @@
       "assertLevel": "loose",
       "maxSteps": 8,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录",
-      "assertions": [{ "kind": "urlMatches", "pattern": "/dashboard" }]
+      "assertions": [
+        {
+          "kind": "urlMatches",
+          "pattern": "/dashboard"
+        }
+      ]
     },
     {
       "id": "kb-doc-01-list-count",
@@ -30,8 +41,14 @@
       "maxSteps": 12,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入文档管理页，告诉我列表里一共有多少篇文档",
       "assertions": [
-        { "kind": "urlMatches", "pattern": "/documents" },
-        { "kind": "pageTextContains", "text": "篇" }
+        {
+          "kind": "urlMatches",
+          "pattern": "/documents"
+        },
+        {
+          "kind": "pageTextContains",
+          "text": "篇"
+        }
       ]
     },
     {
@@ -41,8 +58,14 @@
       "maxSteps": 12,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入文档管理页，告诉我列表里第一份文档的名称",
       "assertions": [
-        { "kind": "urlMatches", "pattern": "/documents" },
-        { "kind": "answerContains", "text": "文档" }
+        {
+          "kind": "urlMatches",
+          "pattern": "/documents"
+        },
+        {
+          "kind": "answerContains",
+          "text": "文档"
+        }
       ]
     },
     {
@@ -52,8 +75,14 @@
       "maxSteps": 14,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入文档管理页，在搜索框里输入「钢铁」，告诉我搜到了几篇文档",
       "assertions": [
-        { "kind": "urlMatches", "pattern": "/documents" },
-        { "kind": "answerContains", "text": "钢铁" }
+        {
+          "kind": "urlMatches",
+          "pattern": "/documents"
+        },
+        {
+          "kind": "answerContains",
+          "text": "钢铁"
+        }
       ]
     },
     {
@@ -62,17 +91,28 @@
       "assertLevel": "loose",
       "maxSteps": 12,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入审核工作台，告诉我当前有几条待审核文档",
-      "assertions": [{ "kind": "answerMatches", "pattern": "\\d" }]
+      "assertions": [
+        {
+          "kind": "answerMatches",
+          "pattern": "\\d"
+        }
+      ]
     },
     {
       "id": "kb-perm-01-member-isolation",
       "category": "permission",
       "assertLevel": "loose",
       "maxSteps": 14,
-      "task": "打开 http://localhost:5173/login ，用用户名 li、密码 {{KB_MEMBER_PASSWORD}} 登录，进入文档管理页，告诉我列表里能看到几篇文档",
+      "task": "打开 http://localhost:5173/login ，用用户名 zhangsan、密码 {{KB_MEMBER_PASSWORD}} 登录，进入文档管理页，告诉我列表里能看到几篇文档",
       "assertions": [
-        { "kind": "urlMatches", "pattern": "/documents" },
-        { "kind": "answerMatches", "pattern": "\\d" }
+        {
+          "kind": "urlMatches",
+          "pattern": "/documents"
+        },
+        {
+          "kind": "answerMatches",
+          "pattern": "\\d"
+        }
       ]
     },
     {
@@ -81,7 +121,12 @@
       "assertLevel": "loose",
       "maxSteps": 14,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入智能搜索页，搜索「预算」，告诉我第一条结果的标题",
-      "assertions": [{ "kind": "answerContains", "text": "预算" }]
+      "assertions": [
+        {
+          "kind": "answerContains",
+          "text": "预算"
+        }
+      ]
     },
     {
       "id": "kb-qa-01-ask",
@@ -89,7 +134,12 @@
       "assertLevel": "loose",
       "maxSteps": 16,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入 AI 智能问答页，提问「知识库里有几篇文档？」，告诉我它的回答",
-      "assertions": [{ "kind": "answerMatches", "pattern": ".{10,}" }]
+      "assertions": [
+        {
+          "kind": "answerMatches",
+          "pattern": ".{10,}"
+        }
+      ]
     },
     {
       "id": "kb-graph-01-nodes",
@@ -97,7 +147,12 @@
       "assertLevel": "loose",
       "maxSteps": 14,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入知识图谱页，告诉我页面上能看到哪些实体或关系",
-      "assertions": [{ "kind": "answerMatches", "pattern": ".{5,}" }]
+      "assertions": [
+        {
+          "kind": "answerMatches",
+          "pattern": ".{5,}"
+        }
+      ]
     },
     {
       "id": "kb-nav-01-menu-switch",
@@ -105,7 +160,12 @@
       "assertLevel": "loose",
       "maxSteps": 16,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，然后用左侧菜单依次进入「文档管理」和「智能搜索」，告诉我两个页面的地址",
-      "assertions": [{ "kind": "answerContains", "text": "search" }]
+      "assertions": [
+        {
+          "kind": "answerContains",
+          "text": "search"
+        }
+      ]
     },
     {
       "id": "kb-nav-02-direct-route",
@@ -113,7 +173,12 @@
       "assertLevel": "loose",
       "maxSteps": 10,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，然后直接访问 http://localhost:5173/knowledge-graph ，告诉我页面标题",
-      "assertions": [{ "kind": "urlMatches", "pattern": "/knowledge-graph" }]
+      "assertions": [
+        {
+          "kind": "urlMatches",
+          "pattern": "/knowledge-graph"
+        }
+      ]
     }
   ]
 }

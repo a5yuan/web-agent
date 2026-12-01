@@ -96,19 +96,19 @@ export class EvalRunner {
       this.logger.log(`  ${verdict} ${run.stepCount} 步`);
     }
 
-    const byCategory = results.reduce(
-      (acc, r) => {
-        acc[r.category].total += 1;
-        if (r.verdict === 'passed') acc[r.category].passed += 1;
-        return acc;
-      },
-      {
-        navigation: { total: 0, passed: 0 },
-        extract: { total: 0, passed: 0 },
-        filter: { total: 0, passed: 0 },
-        form: { total: 0, passed: 0 },
-      } as EvalReport['byCategory'],
-    );
+    /**
+     * 分类统计按数据动态聚合，不预置分类名。
+     * 原实现硬编码 navigation/extract/filter/form 四类，换成知识库回归集
+     * （auth/documents/review/permission/search/qa/graph）时直接崩在
+     * `acc[r.category].total` —— 报错还指向 reduce 内部，看不出是分类名对不上。
+     * 空分类不再出现在报告里；要保留"这一类 0 条"的语义，靠 tasks.json 本身表达。
+     */
+    const byCategory = results.reduce<Record<string, { total: number; passed: number }>>((acc, r) => {
+      acc[r.category] ??= { total: 0, passed: 0 };
+      acc[r.category].total += 1;
+      if (r.verdict === 'passed') acc[r.category].passed += 1;
+      return acc;
+    }, {});
 
     const report: EvalReport = {
       startedAt,
