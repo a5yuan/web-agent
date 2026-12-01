@@ -15,7 +15,11 @@ import { TraceService } from '../src/trace/trace.service';
  *   npm run task -- "在 books.toscrape.com 首页找出价格最低的书名和价格"
  *   npm run task -- "<任务描述>" path/to/assertions.json
  *
- * 最后一个参数以 .json 结尾时视为断言文件，它前面的参数 join 成任务。
+ * 最后一个参数以 .json 结尾、且前面还有任务文本时视为断言文件，它前面的参数 join 成任务。
+ * 两条排除规则，都是为了不让任务文本被误吞：
+ * 1. 形如 http://…/data.json 的 URL 是任务内容，不是文件路径。
+ * 2. 整句任务被引号包住时只有一个参数，那个参数就是任务。
+ * 路径写错仍走 readFile 失败、退出码 2，不会静默少跑断言。
  * 断言文件格式（二选一，结构同 evals/tasks.json 单个 task 的 assertions）：
  *   [ { "kind": "urlMatches", "pattern": "/catalogue" } ]
  *   { "assertions": [ ... ] }
@@ -23,7 +27,9 @@ import { TraceService } from '../src/trace/trace.service';
  */
 async function main() {
   const argv = process.argv.slice(2);
-  const assertionFile = argv[argv.length - 1]?.endsWith('.json') ? argv.pop() : undefined;
+  const last = argv[argv.length - 1];
+  const looksLikePath = last?.endsWith('.json') && !/^[a-z]+:\/\//i.test(last) && argv.length > 1;
+  const assertionFile = looksLikePath ? argv.pop() : undefined;
   const task = argv.join(' ').trim();
   if (!task) {
     console.error('用法: npm run task -- "<任务描述>" [assertions.json]');
