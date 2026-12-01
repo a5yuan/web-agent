@@ -1,26 +1,77 @@
 import 'reflect-metadata';
 import 'dotenv/config';
+import { readFile } from 'node:fs/promises';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../src/app.module';
 import { AgentLoop } from '../src/agent/agent-loop';
+import { BrowserService } from '../src/browser/browser.service';
+import type { Assertion, CheckResult } from '../src/eval/eval.types';
+import { Verifier } from '../src/eval/verifier';
+import { TraceService } from '../src/trace/trace.service';
 
 /**
  * D2 入口：给一句任务，让模型自己决定每一步。
- * 用法：npm run task -- "在 books.toscrape.com 首页找出价格最低的书名和价格"
+ * 用法：
+ *   npm run task -- "在 books.toscrape.com 首页找出价格最低的书名和价格"
+ *   npm run task -- "<任务描述>" path/to/assertions.json
+ *
+ * 最后一个参数以 .json 结尾时视为断言文件，它前面的参数 join 成任务。
+ * 断言文件格式（二选一，结构同 evals/tasks.json 单个 task 的 assertions）：
+ *   [ { "kind": "urlMatches", "pattern": "/catalogue" } ]
+ *   { "assertions": [ ... ] }
+ * 有断言时以断言判定成败，没有时才回落到模型自报的 verdict。
  */
 async function main() {
-  const task = process.argv.slice(2).join(' ').trim();
+  const argv = process.argv.slice(2);
+  const assertionFile = argv[argv.length - 1]?.endsWith('.json') ? argv.pop() : undefined;
+  const task = argv.join(' ').trim();
   if (!task) {
-    console.error('用法: npm run task -- "<任务描述>"');
+    console.error('用法: npm run task -- "<任务描述>" [assertions.json]');
     process.exit(2);
+  }
+
+  let assertions: Assertion[] | undefined;
+  if (assertionFile) {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(await readFile(assertionFile, 'utf8'));
+    } catch (err) {
+      console.error(`断言文件读取失败: ${assertionFile}: ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(2);
+    }
+    const list = Array.isArray(raw) ? raw : (raw as { assertions?: unknown })?.assertions;
+    if (!Array.isArray(list) || list.length === 0) {
+      console.error(`断言文件缺少非空 assertions 数组: ${assertionFile}`);
+      process.exit(2);
+    }
+    assertions = list as Assertion[];
   }
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
   const loop = app.get(AgentLoop);
 
   const run = await loop.run(task);
+
+  let verdict = run.verdict;
+  let reason = run.reason;
+  let checks: CheckResult[] | undefined;
+  if (assertions) {
+    const page = await app.get(BrowserService).getPage();
+    checks = await app.get(Verifier).check(page, run.answer, assertions);
+    const passed = checks.filter((c) => c.ok).length;
+    verdict = passed === checks.length ? 'passed' : 'failed';
+    reason = `assert:${passed}/${checks.length}`;
+  }
+
+  await app.get(TraceService).saveSummary(run.runId, { ...run, verdict, reason, checks });
+
   console.log('\n=== 任务结果 ===');
-  console.log(`判定:   ${run.verdict.toUpperCase()} (${run.reason})`);
+  console.log(`判定:   ${verdict.toUpperCase()} (${reason})`);
+  if (checks) {
+    for (const c of checks) {
+      console.log(`  ${c.ok ? '✓' : '✗'} ${c.detail}`);
+    }
+  }
   console.log(`步数:   ${run.stepCount}`);
   console.log(`耗时:   ${run.totalMs}ms`);
   console.log(`tokens: in ${run.usage.prompt} / out ${run.usage.completion} / cached ${run.usage.cached} (${run.usage.calls} 次调用)`);
@@ -28,7 +79,7 @@ async function main() {
   console.log(`回答:   ${run.answer || '(无)'}`);
 
   await app.close();
-  process.exit(run.verdict === 'passed' ? 0 : 1);
+  process.exit(verdict === 'passed' ? 0 : 1);
 }
 
 main().catch((err) => {
