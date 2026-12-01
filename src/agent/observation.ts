@@ -37,8 +37,26 @@ export async function observe(page: Page): Promise<Observation> {
   };
 }
 
-/** 顶层导航类 landmark 整块丢弃，其余保持原结构。 */
-const NOISE_ROLES = new Set(['banner', 'navigation', 'complementary', 'contentinfo']);
+/**
+ * 噪声角色整块丢弃，其余保持原结构。
+ *
+ * 两类来源，各自有实测依据：
+ * 1. 语义 landmark（banner / navigation / complementary / contentinfo）
+ *    —— books.toscrape 的侧边栏有 60 个分类链接，不裁一次观察就把预算吃光。
+ * 2. SPA 导航菜单（menubar / toolbar）
+ *    —— 企业知识库（Element Plus）用 div + role=menubar 搭左侧菜单，8 个菜单项
+ *       每个都是 img + text 两行，约 500 字符，而 landmark 裁剪对它完全无效
+ *       （dashboard 裁剪前后都是 2,890）。ai-qa 页裁掉它之前是 5,977/6,000，
+ *       只剩 23 字符余量，对话多聊两轮必然截断。
+ */
+const NOISE_ROLES = new Set([
+  'banner',
+  'navigation',
+  'complementary',
+  'contentinfo',
+  'menubar',
+  'toolbar',
+]);
 
 export function pruneAria(aria: string): string {
   const lines = aria.split('\n');
