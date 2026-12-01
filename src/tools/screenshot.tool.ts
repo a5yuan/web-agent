@@ -5,7 +5,8 @@ import { message } from './click.tool';
 @Injectable()
 export class ScreenshotTool implements Tool {
   name = 'screenshot';
-  description = '给当前页面截一张图并存入 trace，作为事后复盘的证据。可用 name 标注用途。';
+  description =
+    '给人类留证的截图：只在需要让人看到页面外观时调用，例如任务收尾或关键页面确认。不是每步都要调；取数据用 read，不要用 screenshot 代替读取。';
   inputSchema = {
     type: 'object',
     properties: {
