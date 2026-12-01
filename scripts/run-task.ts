@@ -8,6 +8,7 @@ import { BrowserService } from '../src/browser/browser.service';
 import type { Assertion, CheckResult } from '../src/eval/eval.types';
 import { Verifier } from '../src/eval/verifier';
 import { TraceService } from '../src/trace/trace.service';
+import { assertSiteUp, loadSite, siteSummary, type SiteConfig } from '../src/sites/site-config';
 
 /**
  * D2 入口：给一句任务，让模型自己决定每一步。
@@ -27,13 +28,31 @@ import { TraceService } from '../src/trace/trace.service';
  */
 async function main() {
   const argv = process.argv.slice(2);
+
+  // --site <name|path>：从参数里摘出来，剩下的才是任务文本
+  const siteIdx = argv.indexOf('--site');
+  const siteArg = siteIdx >= 0 ? argv.splice(siteIdx, 2)[1] : undefined;
+
   const last = argv[argv.length - 1];
   const looksLikePath = last?.endsWith('.json') && !/^[a-z]+:\/\//i.test(last) && argv.length > 1;
   const assertionFile = looksLikePath ? argv.pop() : undefined;
   const task = argv.join(' ').trim();
   if (!task) {
-    console.error('用法: npm run task -- "<任务描述>" [assertions.json]');
+    console.error('用法: npm run task -- "<任务描述>" [assertions.json] [--site <站点名>]');
     process.exit(2);
+  }
+
+  let site: SiteConfig | undefined;
+  if (siteArg) {
+    try {
+      site = await loadSite(siteArg);
+      await assertSiteUp(site);
+    } catch (err) {
+      console.error(err instanceof Error ? err.message : String(err));
+      process.exit(2);
+    }
+    console.log(siteSummary(site));
+    if (site.observation?.maxChars) process.env.OBS_MAX_CHARS = String(site.observation.maxChars);
   }
 
   let assertions: Assertion[] | undefined;

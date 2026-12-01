@@ -1,0 +1,83 @@
+{
+  "$schema": "./_schema.json",
+  "name": "knowledge-hub",
+  "description": "企业级知识库（Vue3 + Element Plus + NestJS）——web-agent 的第一个真实 SPA 被测系统",
+  "baseUrl": "http://localhost:5173",
+  "healthCheck": "http://localhost:3000/",
+  "notes": [
+    "前端必须设 VITE_ENABLE_MOCK=false，否则走 MSW Mock，测出来的东西没有意义",
+    "路由是 createWebHistory（不是 hash 模式），路径形如 /documents 而非 /#/documents",
+    "左侧菜单是 role=menubar，已在 NOISE_ROLES 里裁掉，否则每页多约 400 字符"
+  ],
+  "auth": {
+    "loginPath": "/login",
+    "fields": {
+      "username": {
+        "role": "textbox",
+        "name": "用户名"
+      },
+      "password": {
+        "role": "textbox",
+        "name": "密码"
+      }
+    },
+    "submit": {
+      "role": "button",
+      "name": "登 录"
+    },
+    "successUrlContains": "/dashboard",
+    "failureHint": "登录失败时 URL 仍停在 /login",
+    "accounts": {
+      "admin": {
+        "username": "admin",
+        "passwordEnv": "KB_ADMIN_PASSWORD"
+      },
+      "member": {
+        "username": "li",
+        "passwordEnv": "KB_MEMBER_PASSWORD"
+      }
+    }
+  },
+  "routes": {
+    "dashboard": "/dashboard",
+    "documents": "/documents",
+    "review": "/review",
+    "search": "/search",
+    "aiQa": "/ai-qa",
+    "graph": "/knowledge-graph",
+    "profile": "/profile",
+    "admin": "/admin"
+  },
+  "observation": {
+    "maxChars": 6000,
+    "measuredPrunedChars": {
+      "dashboard": 2639,
+      "documents": 2882,
+      "search": 235,
+      "aiQa": 5576,
+      "graph": 493
+    },
+    "note": "2026-12-01 实测（1280×900）。aiQa 最接近上限，对话多轮后可能截断。"
+  },
+  "tasksFile": "evals/knowledge-hub/tasks.json",
+  "knownIssues": [
+    {
+      "id": "stale-observation-after-navigation",
+      "summary": "页面跳转后模型仍按上一步的记忆操作旧元素",
+      "evidence": "task-2026-12-01T03-25-58-096Z-8l39 第 5 步：已跳到 /dashboard，仍尝试填「密码」框并失败",
+      "cost": "1 步 + 约 2000 token",
+      "fix": "观察头部加 [URL 已变：a → b] 信号"
+    },
+    {
+      "id": "no-assertion-verdict",
+      "summary": "单次运行只有 finish 自报，没有断言判定",
+      "fix": "知识库任务必须走 evals/ 而非 run-task"
+    },
+    {
+      "id": "redundant-screenshot",
+      "summary": "read 已拿到数据后仍调用 screenshot",
+      "evidence": "同上 run 第 8 步",
+      "fix": "改 screenshot 工具描述：仅在需要留证给人类看时使用"
+    }
+  ]
+}
