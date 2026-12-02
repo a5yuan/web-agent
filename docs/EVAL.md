@@ -68,8 +68,51 @@
 5. **外部站抖动**：`books.toscrape` 偶发 `ERR_CONNECTION_CLOSED`，已加一次重试，但仍可能整条任务失败。这不是 Agent 的能力问题，报告里要区分。
 6. **模型单一**：只在 `auto/deepseek-v4.1-flash` 上跑过，没有跨模型对比。
 7. **稳定性低于正确性**：同一批任务连跑三轮，成绩分别是 15/20、19/20、19/20 —— 差异不只来自模型，也来自外站抖动与「同一任务换个跑法就成/不成」。只报单轮 pass rate 会高估稳定性。
+8. **断言可能恒为真**（2026-12-02 实际踩到）：一批评测的价值全在"该红的时候会红"。如果断言本身写错，报告上看不出任何异常——比一堆失败更危险。详见下面第 4.1 节。
 
-### 调试过程中真实遇到的三类坑（都修了，记在这里因为面试爱问）
+### 4.1 最危险的一类错误：恒为真的断言
+
+**事件**：知识库回归集第一次跑出 12/12，但其中 5 条断言**不可能失败**。
+
+**根因**：`answerContains` 的实现只读 `all` / `any`，而任务集里写的是 `text`：
+
+```js
+missingAll = [].filter(...)            // []  ← text 没被读取
+anyList    = []                        // []
+anyOk      = anyList.length === 0 || … // true（空数组视为"无需匹配"）
+ok         = missingAll.length === 0 && anyOk  // 恒为 true
+```
+
+**为什么难发现**：报告只显示"通过"，日志没有报错，断言没有抛异常。
+**空判据被当成了"无需匹配"，而正确的语义是"无法判定"。**
+
+**修法（两层）**：
+
+1. `text` 作为 `all: [text]` 的简写，两种写法都支持
+2. **没给出任何判据的断言，直接判失败** —— 宁可红一次让人看见
+
+```js
+const all = [...(a.all ?? []), ...(a.text ? [a.text] : [])];
+const anyList = a.any ?? [];
+if (all.length === 0 && anyList.length === 0) {
+  return { assertion: a, ok: false, detail: '断言没有判据（需要 text / all / any 之一）' };
+}
+```
+
+**防复发**：
+
+- 单测 `node scripts/test-verifier.js` —— 5 条用例，其中两条专测"不命中"与"无判据"
+- 审计 `node scripts/audit-assertions.js evals/tasks.json evals/knowledge-hub/tasks.json` —— 扫出空断言
+
+**教训**：
+
+> 一套评测的可信度 = 断言的可信度 × 覆盖率。
+> 断言错了，覆盖 100% 也是 0 —— **而且它看起来和真的一样。**
+
+**顺带审计结果**：20 条基线用的是 `all` 数组，**没有空断言**，那个 20/20 是真实的。
+这正是"每加一批新任务都要重新审一遍"的理由：错误往往来自新写的那一批。
+
+### 调试过程中真实踩到的坑（都修了，记在这里因为面试爱问）
 
 | 坑 | 表现 | 根因 | 修法 |
 |:--|:--|:--|:--|
@@ -80,6 +123,8 @@
 | 确认点拦得太宽 | 「进入结算页」被当成不可逆操作拦下，任务走不完 | 风险词表里写了 `checkout` | 收窄到真正收不回来的动作（place order / pay / delete / publish） |
 | 最终下单按钮漏拦 | saucedemo 的下单按钮叫 `Finish`，旧词表只认 `finish order` | 用「意图词」而不是「动作语义」判断 | 补 `finish` 裸词匹配；同时确认 `checkout` / `continue` 不该拦 |
 | 没有下拉框能力 | 模型连点三次 `<select>` 都没有生效，预算耗尽 | 工具集只有 click/type，`type` 只会 fill 文本 | `type` 检测到 `<select>` 自动改用 `selectOption`，失败再按 value 兜底 |
+| 断言恒为真 | 12/12 全过，其中 5 条不可能失败 | `answerContains` 只读 `all`/`any`，任务里写的是 `text`；空判据被当成"无需匹配" | 支持 `text` 简写；空判据直接判失败；补单测与审计脚本（见 4.1） |
+| 按错误的页面语义写断言 | 断言"6 篇"实际 4 篇 | 把「我的文档」页当成「全部文档」——UI 请求带 `author_id` + `exclude_archived` | 先抓真实请求再写断言；抓不到就别写 strict |
 
 ## 5. 怎么复现
 
@@ -90,3 +135,13 @@ npm run eval -- --ids ext-02-cheapest,flt-01-lohi
 ```
 
 跑完直接看 `evals/reports/latest.md`。
+
+**动过任务集之后，先跑这两个再跑评测**：
+
+```bash
+node scripts/audit-assertions.js evals/tasks.json evals/knowledge-hub/tasks.json   # 查空断言
+node scripts/test-verifier.js                                                    # 查 verifier 本身
+node scripts/check-tasks.js evals/knowledge-hub/tasks.json                        # 查重复 id / 无断言
+```
+
+理由见 4.1：一套跑通的评测，也可能是全绿的假象。
