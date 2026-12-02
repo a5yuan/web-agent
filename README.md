@@ -135,6 +135,43 @@ npm run eval -- --category form    # 只跑一类
 
 > 别只看这个 100%：同一套任务在修 bug 过程中跑过 7 轮，成绩从 15/20 一路修到 20/20，每一轮失败都对应一个真实缺陷（长列表漏项、缺下拉框能力、确认点拦太宽…）。20 条样本的单轮 100% 统计意义有限，方差见 [`docs/EVAL.md`](docs/EVAL.md)。在这个规模下，「知道自己为什么不会错」比「跑出 100%」更值钱。
 
+## 真实系统联动：12 条回归跑在自家企业知识库上
+
+两个公开静态站能证明「能操作」，证明不了「能在真实系统上不出事」。所以拿自己另一个项目——**企业级知识库**（Vue3 + Element Plus SPA，17 个后端 controller、8 个视图、真实权限体系）——当被测系统，做回归测试。
+
+```bash
+node dist/scripts/run-eval.js --site knowledge-hub    # 12 条，约 9 分钟
+```
+
+**结果：12/12 通过，平均 10.9 步、2.4 万 token、47 秒一条，judge 兜底占比 0。**
+
+| 类别 | 通过 | 测什么 |
+|:--|:--:|:--|
+| auth | 2/2 | 错误密码被拒 / 正确密码进入 |
+| documents | 3/3 | 列表总数、首条名称、搜索过滤 |
+| review | 1/1 | 审核待办数量 |
+| permission | 1/1 | 成员账号的文档可见性 |
+| search / qa / graph | 3/3 | 检索、AI 问答、知识图谱 |
+| navigation | 2/2 | 菜单切换、直接访问路由 |
+
+### 这一步暴露了 8 个缺陷，5 个只有真实 SPA 才会有
+
+| 缺陷 | 根因 |
+|:--|:--|
+| **断言全过但答案是错的** | SPA 的 `router.push` 不阻塞 `click()`，点击返回时 URL 还没变，紧接着的 `observe()` 抓到跳转前的页面 |
+| 点击落空但工具报成功 | 元素一部分在视口外（`box.y = -3.5`），Playwright 不报错 |
+| 观察里没有「页面已变」信号 | 模型按上一步记忆操作旧元素 |
+| landmark 裁剪对 SPA 完全无效 | Element Plus 用 `div` + `role=menubar`，没有 `banner`/`navigation` 等顶层 landmark |
+| 分类统计硬编码四个名字 | 换成 `auth`/`documents`/… 直接崩在 `acc[r.category].total` |
+
+另外三个（无断言判定、多余截图、密码被存成占位符文本）是通用的，在哪都会犯。
+
+**为什么这件事值得写**：在两个静态站上 20/20 之后，一换到真实系统就暴露 8 个问题——**说明那 20/20 不是运气，而且换场景能立刻暴露新问题、每个都能定位到根因。**
+
+联动方案、缺陷全表与复现方式见 [`docs/INTEGRATION-knowledge-hub.md`](docs/INTEGRATION-knowledge-hub.md)，站点配置在 [`sites/knowledge-hub.json`](sites/knowledge-hub.json)，任务集在 [`evals/knowledge-hub/tasks.json`](evals/knowledge-hub/tasks.json)。
+
+> 12 条任务的断言目前是 **loose 档**（只验结构存在，不依赖具体数据值）。收紧到 strict 需要固定种子数据。
+
 ## 服务接口（D3）
 
 ```bash
@@ -156,9 +193,18 @@ src/
 ├── browser/      单实例 Chromium，串行执行
 ├── tools/        5 个原子工具 + 白名单注册表
 ├── agent/        观察裁剪 + 失败归因 + 步骤执行器 + 模型循环 + 事件总线
+├── eval/         评测执行器 + 断言 verifier
+├── sites/        站点配置加载（一份 JSON 声明一个被测系统）
 └── trace/        每步落盘：trace.jsonl / obs-NN.json / step-NN.png
+sites/
+└── knowledge-hub.json   企业知识库的登录方式、路由、观察预算
+evals/
+├── tasks.json           20 条基线评测集（静态站）
+└── knowledge-hub/       12 条回归集（真实 SPA）
 scripts/
-└── d1-books.ts   D1 验收脚本（固定步骤，不接模型）
+├── run-task.ts          单次任务，可选断言文件与 --site
+├── run-eval.ts          评测执行器，支持 --site / --category / --ids
+└── d1-books.ts          D1 验收脚本（固定步骤，不接模型）
 ```
 
 ## 已知边界
@@ -176,6 +222,7 @@ scripts/
 | [PROJECT-BRIEF.md](docs/PROJECT-BRIEF.md) | 立项：目标、范围、决策、一周排期、DoD |
 | [GLOSSARY.md](GLOSSARY.md) | 术语表：任务、观察、原子动作、判定、pass rate |
 | [POSITIONING.md](docs/POSITIONING.md) | 与 RPA / Playwright MCP / 通用 Agent 的差异，以及不做什么 |
+| [INTEGRATION-knowledge-hub.md](docs/INTEGRATION-knowledge-hub.md) | 真实系统联动：12 条回归集、八个缺陷、站点配置格式 |
 | [docs/adr/](docs/adr/) | 架构决策记录 |
 
 ## License
