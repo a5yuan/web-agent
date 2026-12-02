@@ -135,26 +135,27 @@ npm run eval -- --category form    # 只跑一类
 
 > 别只看这个 100%：同一套任务在修 bug 过程中跑过 7 轮，成绩从 15/20 一路修到 20/20，每一轮失败都对应一个真实缺陷（长列表漏项、缺下拉框能力、确认点拦太宽…）。20 条样本的单轮 100% 统计意义有限，方差见 [`docs/EVAL.md`](docs/EVAL.md)。在这个规模下，「知道自己为什么不会错」比「跑出 100%」更值钱。
 
-## 真实系统联动：12 条回归跑在自家企业知识库上
+## 真实系统联动：13 条回归跑在自家企业知识库上
 
 两个公开静态站能证明「能操作」，证明不了「能在真实系统上不出事」。所以拿自己另一个项目——**企业级知识库**（Vue3 + Element Plus SPA，17 个后端 controller、8 个视图、真实权限体系）——当被测系统，做回归测试。
 
 ```bash
-node dist/scripts/run-eval.js --site knowledge-hub    # 12 条，约 9 分钟
+node scripts/seed-knowledge-hub.mjs                   # 先播 6 份种子（幂等，只动 [E2E] 前缀）
+node dist/scripts/run-eval.js --site knowledge-hub    # 13 条，约 11 分钟
 ```
 
-**结果：12/12 通过，平均 10.9 步、2.4 万 token、47 秒一条，judge 兜底占比 0。**
+**结果：13/13 通过（6 条 strict 断言依赖种子数据），平均 9.8 步、2.4 万 token，judge 兜底占比 0。**
 
 | 类别 | 通过 | 测什么 |
 |:--|:--:|:--|
 | auth | 2/2 | 错误密码被拒 / 正确密码进入 |
-| documents | 3/3 | 列表总数、首条名称、搜索过滤 |
+| documents | 3/3 | `[E2E]` 搜到 4 篇 / 草稿那篇标题 / 没有已归档的 |
 | review | 1/1 | 审核待办数量 |
-| permission | 1/1 | 成员账号的文档可见性 |
+| scope | 2/2 | 成员账号只看到自己的文档 |
 | search / qa / graph | 3/3 | 检索、AI 问答、知识图谱 |
 | navigation | 2/2 | 菜单切换、直接访问路由 |
 
-### 这一步暴露了 8 个缺陷，5 个只有真实 SPA 才会有
+### 这一步暴露了 10 个缺陷，6 个只有真实 SPA 才会有
 
 | 缺陷 | 根因 |
 |:--|:--|
@@ -163,14 +164,16 @@ node dist/scripts/run-eval.js --site knowledge-hub    # 12 条，约 9 分钟
 | 观察里没有「页面已变」信号 | 模型按上一步记忆操作旧元素 |
 | landmark 裁剪对 SPA 完全无效 | Element Plus 用 `div` + `role=menubar`，没有 `banner`/`navigation` 等顶层 landmark |
 | 分类统计硬编码四个名字 | 换成 `auth`/`documents`/… 直接崩在 `acc[r.category].total` |
+| **`answerContains` 断言恒为真** | 实现只读 `all`/`any`，任务里写的是 `text` → 5 条断言不可能失败。**上一版 12/12 因此有水分** |
+| 断言"6 篇"实际只有 4 篇 | 文档管理页是「我的文档」视图：请求带 `author_id=<当前用户>&exclude_archived=true` |
 
-另外三个（无断言判定、多余截图、密码被存成占位符文本）是通用的，在哪都会犯。
+另外两个（无断言判定、多余截图）是通用的，在哪都会犯。
 
-**为什么这件事值得写**：在两个静态站上 20/20 之后，一换到真实系统就暴露 8 个问题——**说明那 20/20 不是运气，而且换场景能立刻暴露新问题、每个都能定位到根因。**
+**为什么这件事值得写**：在两个静态站上 20/20 之后，一换到真实系统就暴露 10 个问题——**说明那 20/20 不是运气，而且换场景能立刻暴露新问题、每个都能定位到根因。**
+
+其中"断言恒为真"那条最值得说：**一批永远会过的断言，比一堆失败更危险**，因为报告上看不出来。修完之后我把两条评测集都审计了一遍——好在 20 条基线用的是 `all` 数组，没有空断言，那个 20/20 是真实的。
 
 联动方案、缺陷全表与复现方式见 [`docs/INTEGRATION-knowledge-hub.md`](docs/INTEGRATION-knowledge-hub.md)，站点配置在 [`sites/knowledge-hub.json`](sites/knowledge-hub.json)，任务集在 [`evals/knowledge-hub/tasks.json`](evals/knowledge-hub/tasks.json)。
-
-> 12 条任务的断言目前是 **loose 档**（只验结构存在，不依赖具体数据值）。收紧到 strict 需要固定种子数据。
 
 ## 服务接口（D3）
 

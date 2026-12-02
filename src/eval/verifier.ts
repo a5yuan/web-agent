@@ -46,8 +46,21 @@ export class Verifier {
         }
         case 'answerContains': {
           const normalized = answer.replace(/\s+/g, ' ');
-          const missingAll = (a.all ?? []).filter((s) => !normalized.includes(s));
+          /**
+           * `text` 是 `all: [text]` 的简写，两种写法都支持。
+           *
+           * 历史 bug：早期只读 `all` / `any`，而任务集里写的是 `text`。于是
+           * missingAll = []、anyList = []、anyOk = true —— 断言恒为通过。
+           * 12 条知识库任务里凡是写 text 的都在假通过，报告看不出来。
+           * 所以这里补一条：**没给出任何判据的断言直接判失败**，
+           * 宁可红一次让人看见，也不要静默通过。
+           */
+          const all = [...(a.all ?? []), ...(a.text ? [a.text] : [])];
           const anyList = a.any ?? [];
+          if (all.length === 0 && anyList.length === 0) {
+            return { assertion: a, ok: false, detail: '断言没有判据（需要 text / all / any 之一）' };
+          }
+          const missingAll = all.filter((s) => !normalized.includes(s));
           const anyOk = anyList.length === 0 || anyList.some((s) => normalized.includes(s));
           const ok = missingAll.length === 0 && anyOk;
           return {

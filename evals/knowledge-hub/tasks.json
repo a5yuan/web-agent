@@ -1,8 +1,9 @@
 {
-  "$comment": "企业级知识库回归集。断言分两档：strict（依赖种子数据的具体值）与 loose（只验结构存在）。当前全部为 loose，种子上线后逐步收紧。",
+  "$comment": "企业级知识库回归集。strict 断言依赖种子数据，跑之前先执行 scripts/seed-knowledge-hub.mjs。\n\n重要实测事实（2026-12-02）：文档管理页发出的请求是\n  GET /document?page=1&pageSize=10&author_id=<当前用户>&exclude_archived=true\n即这个页面是「我的文档」视图，不是「全部文档」。所以：\n  - admin 名下 [E2E] 非归档 = 4 篇\n  - zhangsan 名下 [E2E] 非归档 = 1 篇\n  - 已归档的种子不会出现在列表里（exclude_archived）\n权限三规则（本人/已发布+公开/已发布+本团队）无法通过这个页面验证，只能验证「按作者隔离」。",
   "site": "knowledge-hub",
   "baseUrl": "http://localhost:5173",
-  "version": "0.1.0",
+  "version": "0.3.0",
+  "seedCommand": "node scripts/seed-knowledge-hub.mjs",
   "tasks": [
     {
       "id": "kb-auth-01-bad-password",
@@ -11,14 +12,8 @@
       "maxSteps": 8,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_WRONG_PASSWORD}} 登录，然后告诉我是否登录成功",
       "assertions": [
-        {
-          "kind": "urlMatches",
-          "pattern": "/login$"
-        },
-        {
-          "kind": "answerContains",
-          "text": "失败"
-        }
+        { "kind": "urlMatches", "pattern": "/login$" },
+        { "kind": "answerMatches", "pattern": "失败|错误|不对|无法" }
       ]
     },
     {
@@ -27,92 +22,69 @@
       "assertLevel": "loose",
       "maxSteps": 8,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录",
-      "assertions": [
-        {
-          "kind": "urlMatches",
-          "pattern": "/dashboard"
-        }
-      ]
+      "assertions": [{ "kind": "urlMatches", "pattern": "/dashboard" }]
     },
     {
-      "id": "kb-doc-01-list-count",
+      "id": "kb-doc-01-seed-count",
       "category": "documents",
-      "assertLevel": "loose",
-      "maxSteps": 12,
-      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入文档管理页，告诉我列表里一共有多少篇文档",
-      "assertions": [
-        {
-          "kind": "urlMatches",
-          "pattern": "/documents"
-        },
-        {
-          "kind": "pageTextContains",
-          "text": "篇"
-        }
-      ]
-    },
-    {
-      "id": "kb-doc-02-first-name",
-      "category": "documents",
-      "assertLevel": "loose",
-      "maxSteps": 12,
-      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入文档管理页，告诉我列表里第一份文档的名称",
-      "assertions": [
-        {
-          "kind": "urlMatches",
-          "pattern": "/documents"
-        },
-        {
-          "kind": "answerContains",
-          "text": "文档"
-        }
-      ]
-    },
-    {
-      "id": "kb-doc-03-search-filter",
-      "category": "documents",
-      "assertLevel": "loose",
+      "assertLevel": "strict",
       "maxSteps": 14,
-      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入文档管理页，在搜索框里输入「钢铁」，告诉我搜到了几篇文档",
+      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入文档管理页，在搜索框输入 [E2E] ，告诉我一共搜到几篇文档",
       "assertions": [
-        {
-          "kind": "urlMatches",
-          "pattern": "/documents"
-        },
-        {
-          "kind": "answerContains",
-          "text": "钢铁"
-        }
+        { "kind": "urlMatches", "pattern": "/documents" },
+        { "kind": "answerMatches", "pattern": "4\\s*篇" }
+      ]
+    },
+    {
+      "id": "kb-doc-02-seed-draft",
+      "category": "documents",
+      "assertLevel": "strict",
+      "maxSteps": 14,
+      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入文档管理页，搜索 [E2E] ，告诉我列表里状态为「草稿」的那篇文档标题",
+      "assertions": [
+        { "kind": "urlMatches", "pattern": "/documents" },
+        { "kind": "answerContains", "text": "草稿待完善" }
+      ]
+    },
+    {
+      "id": "kb-doc-03-archived-hidden",
+      "category": "documents",
+      "assertLevel": "strict",
+      "maxSteps": 14,
+      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入文档管理页，搜索 [E2E] ，告诉我列表里有没有状态为「已归档」的文档",
+      "assertions": [
+        { "kind": "urlMatches", "pattern": "/documents" },
+        { "kind": "answerMatches", "pattern": "没有|不存在|未找到|无归档|看不到" }
       ]
     },
     {
       "id": "kb-review-01-pending",
       "category": "review",
       "assertLevel": "loose",
-      "maxSteps": 12,
-      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入审核工作台，告诉我当前有几条待审核文档",
+      "maxSteps": 14,
+      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，用左侧菜单进入「审核工作台」，告诉我页面上显示了几条待审核文档",
+      "assertions": [{ "kind": "answerMatches", "pattern": "\\d" }]
+    },
+    {
+      "id": "kb-scope-01-own-docs-only",
+      "category": "scope",
+      "assertLevel": "strict",
+      "maxSteps": 16,
+      "task": "打开 http://localhost:5173/login ，用用户名 zhangsan、密码 {{KB_MEMBER_PASSWORD}} 登录，进入文档管理页，在搜索框输入 [E2E] ，告诉我一共搜到几篇文档",
       "assertions": [
-        {
-          "kind": "answerMatches",
-          "pattern": "\\d"
-        }
+        { "kind": "urlMatches", "pattern": "/documents" },
+        { "kind": "answerMatches", "pattern": "1\\s*篇" }
       ]
     },
     {
-      "id": "kb-perm-01-member-isolation",
-      "category": "permission",
-      "assertLevel": "loose",
+      "id": "kb-scope-02-member-total",
+      "category": "scope",
+      "assertLevel": "strict",
       "maxSteps": 14,
-      "task": "打开 http://localhost:5173/login ，用用户名 zhangsan、密码 {{KB_MEMBER_PASSWORD}} 登录，进入文档管理页，告诉我列表里能看到几篇文档",
+      "task": "打开 http://localhost:5173/login ，用用户名 zhangsan、密码 {{KB_MEMBER_PASSWORD}} 登录，进入文档管理页（不要输入任何搜索词），告诉我页面上显示一共有几篇文档",
       "assertions": [
-        {
-          "kind": "urlMatches",
-          "pattern": "/documents"
-        },
-        {
-          "kind": "answerMatches",
-          "pattern": "\\d"
-        }
+        { "kind": "urlMatches", "pattern": "/documents" },
+        { "kind": "answerMatches", "pattern": "1\\s*篇" }
       ]
     },
     {
@@ -120,13 +92,8 @@
       "category": "search",
       "assertLevel": "loose",
       "maxSteps": 14,
-      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入智能搜索页，搜索「预算」，告诉我第一条结果的标题",
-      "assertions": [
-        {
-          "kind": "answerContains",
-          "text": "预算"
-        }
-      ]
+      "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入智能搜索页，搜索 预算 ，告诉我第一条结果的标题",
+      "assertions": [{ "kind": "answerContains", "text": "预算" }]
     },
     {
       "id": "kb-qa-01-ask",
@@ -134,12 +101,7 @@
       "assertLevel": "loose",
       "maxSteps": 16,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入 AI 智能问答页，提问「知识库里有几篇文档？」，告诉我它的回答",
-      "assertions": [
-        {
-          "kind": "answerMatches",
-          "pattern": ".{10,}"
-        }
-      ]
+      "assertions": [{ "kind": "answerMatches", "pattern": ".{10,}" }]
     },
     {
       "id": "kb-graph-01-nodes",
@@ -147,12 +109,7 @@
       "assertLevel": "loose",
       "maxSteps": 14,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，进入知识图谱页，告诉我页面上能看到哪些实体或关系",
-      "assertions": [
-        {
-          "kind": "answerMatches",
-          "pattern": ".{5,}"
-        }
-      ]
+      "assertions": [{ "kind": "answerMatches", "pattern": ".{5,}" }]
     },
     {
       "id": "kb-nav-01-menu-switch",
@@ -160,12 +117,7 @@
       "assertLevel": "loose",
       "maxSteps": 16,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，然后用左侧菜单依次进入「文档管理」和「智能搜索」，告诉我两个页面的地址",
-      "assertions": [
-        {
-          "kind": "answerContains",
-          "text": "search"
-        }
-      ]
+      "assertions": [{ "kind": "answerContains", "text": "search" }]
     },
     {
       "id": "kb-nav-02-direct-route",
@@ -173,12 +125,7 @@
       "assertLevel": "loose",
       "maxSteps": 10,
       "task": "打开 http://localhost:5173/login ，用用户名 admin、密码 {{KB_ADMIN_PASSWORD}} 登录，然后直接访问 http://localhost:5173/knowledge-graph ，告诉我页面标题",
-      "assertions": [
-        {
-          "kind": "urlMatches",
-          "pattern": "/knowledge-graph"
-        }
-      ]
+      "assertions": [{ "kind": "urlMatches", "pattern": "/knowledge-graph" }]
     }
   ]
 }

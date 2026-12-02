@@ -11,7 +11,8 @@ export type Assertion =
   | { kind: 'selectorTextContains'; selector: string; text: string }
   | { kind: 'pageTextContains'; text: string }
   | { kind: 'inputValue'; selector: string; equals: string }
-  | { kind: 'answerContains'; all?: string[]; any?: string[] }
+  /** `text` 是 `all: [text]` 的简写；三者至少给一个，否则断言判失败 */
+  | { kind: 'answerContains'; text?: string; all?: string[]; any?: string[] }
   | { kind: 'answerMatches'; pattern: string };
 
 export interface EvalTask {
