@@ -146,6 +146,19 @@ node dist/scripts/run-eval.js --site knowledge-hub    # 13 条，约 11 分钟
 
 **结果：13/13 通过（6 条 strict 断言依赖种子数据），平均 9.8 步、2.4 万 token，judge 兜底占比 0。**
 
+**连跑 3 轮的稳定性**（同一套种子）：
+
+| 轮次 | 通过 | 平均步数 |
+|:--|:--:|--:|
+| 1 | 13/13 | 9.5 |
+| 2 | 13/13 | 9.2 |
+| 3 | **11/13** | 10.1 |
+
+均值 94.9%、标准差 **7.3 个百分点**、极差 85%–100%。11 条 3/3 稳定，2 条 2/3 ——
+**单轮 100% 会高估稳定性**。两次失败同一个根因：模型猜 CSS 类名（`.ant-*`，而站点是 Element Plus），
+连读空 3 次触发中止保护、回答为空。修法是把"别猜类名"写进工具失败信息和提示词，
+修完那两条连跑 3 次全过。详见 [`docs/STABILITY.md`](docs/STABILITY.md)。
+
 | 类别 | 通过 | 测什么 |
 |:--|:--:|:--|
 | auth | 2/2 | 错误密码被拒 / 正确密码进入 |
@@ -255,6 +268,7 @@ scripts/
 | [POSITIONING.md](docs/POSITIONING.md) | 与 RPA / Playwright MCP / 通用 Agent 的差异，以及不做什么 |
 | [INTEGRATION-knowledge-hub.md](docs/INTEGRATION-knowledge-hub.md) | 真实系统联动：13 条回归集、十个缺陷、站点配置格式 |
 | [RAG-FLOW-EVIDENCE.md](docs/RAG-FLOW-EVIDENCE.md) | 被测系统的 RAG 全链路实跑：十个节点截图与 API 原文 |
+| [STABILITY.md](docs/STABILITY.md) | 13 条 × 3 轮的稳定性、方差、不稳定任务的根因与修法 |
 | [docs/adr/](docs/adr/) | 架构决策记录 |
 
 ## License

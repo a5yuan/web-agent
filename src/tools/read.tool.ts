@@ -52,10 +52,24 @@ export class ReadTool implements Tool {
       }
 
       if (!items.length) {
+        /**
+         * 失败信息要能纠正行为，不只是报"没读到"。
+         *
+         * 实测（2026-12-03 稳定性第 3 轮）：模型在智能搜索页连续三次用
+         * `.search-result-item .title`、`.ant-layout-sider li` 这类**猜出来的类名**，
+         * 三条全空 → 触发"连续三次失败中止"，任务以空回答结束。
+         * 它猜的还是 Ant Design 的类名，而这个站是 Element Plus。
+         * 所以这里直接把"别猜类名"写进错误里，并把可用锚点提示出来。
+         */
+        const sel = args?.selector ?? 'body';
+        const looksLikeCssClasses = /[.#]/.test(sel);
         return {
           ok: false,
-          summary: `no text matched ${args?.selector ?? 'body'}`,
-          error: 'empty read',
+          summary: `no text matched ${sel}`,
+          error: looksLikeCssClasses
+            ? `选择器 ${sel} 没有匹配到任何文本。不要凭框架经验猜 CSS 类名（本站是 Element Plus，不是 Ant Design）——` +
+              `改用观察里真实出现过的 role+name 或文本定位，或者先 read body 看清楚有什么。`
+            : `选择器 ${sel} 没有匹配到任何文本。先 read body 确认页面上实际有什么。`,
           failureClass: 'observation',
         };
       }

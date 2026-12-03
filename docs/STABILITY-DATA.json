@@ -1,0 +1,28 @@
+{
+  "rounds": 3,
+  "rates": [
+    1,
+    1,
+    0.8461538461538461
+  ],
+  "mean": 0.9487179487179488,
+  "sd": 0.0725237724293895,
+  "flaky": [
+    "kb-doc-03-archived-hidden",
+    "kb-search-01-keyword"
+  ],
+  "failures": [
+    {
+      "round": 3,
+      "id": "kb-doc-03-archived-hidden",
+      "reason": "url=http://localhost:5173/dashboard !~ //documents/; answer !~ /没有|不存在|未找到|无归档|看不到/",
+      "runId": "task-2026-12-03T04-59-18-350Z-wnrp"
+    },
+    {
+      "round": 3,
+      "id": "kb-search-01-keyword",
+      "reason": "missing: 预算",
+      "runId": "task-2026-12-03T05-01-53-449Z-aja3"
+    }
+  ]
+}
