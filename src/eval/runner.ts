@@ -13,6 +13,37 @@ export interface RunEvalOptions {
   ids?: string[];
 }
 
+/** 单条任务的墙钟上限。真实 SPA 上一条任务正常 45–100 秒，240 秒足够宽裕。 */
+const TASK_TIMEOUT_MS = Number(process.env.EVAL_TASK_TIMEOUT_MS ?? 240_000);
+
+class TaskTimeoutError extends Error {
+  constructor(id: string, ms: number) {
+    super(`任务 ${id} 超过 ${Math.round(ms / 1000)}s 未结束`);
+    this.name = 'TaskTimeoutError';
+  }
+}
+
+/**
+ * 给任意 promise 加墙钟上限。
+ * 注意：超时**不会**真正取消底层任务（JS 没有抢占式中断），
+ * 所以调用方必须在超时后 reset 浏览器，让孤儿循环在下一次操作时自己失败。
+ */
+function withTimeout<T>(p: Promise<T>, ms: number, id: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new TaskTimeoutError(id, ms)), ms);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
 /**
  * 评测执行器。每个任务前重置浏览器上下文 —— 否则上一个任务的登录态会污染下一个，
  * pass rate 就会虚高，这类虚高最难被发现。
@@ -65,7 +96,36 @@ export class EvalRunner {
       this.logger.log(`▶ ${task.id} (${task.category})`);
       await this.browser.reset();
 
-      const run = await this.loop.run(task.task, { maxSteps: task.maxSteps });
+      /**
+       * 每条任务一个墙钟上限。没有它，一条任务卡住就会把整轮评测拖死：
+       * 实测 2026-12-03 跑稳定性时，第 11 条停在第 12 步后 15 分钟没有任何写入，
+       * 整轮后续 3 条全部跑不到，报告也写不出来。
+       * 超时后记一条 inconclusive 继续往下跑，并 reset 浏览器让孤儿循环自己报错退出。
+       */
+      const budgetMs = task.timeoutMs ?? TASK_TIMEOUT_MS;
+      let run: Awaited<ReturnType<AgentLoop['run']>>;
+      try {
+        run = await withTimeout(this.loop.run(task.task, { maxSteps: task.maxSteps }), budgetMs, task.id);
+      } catch (err) {
+        const timedOut = err instanceof TaskTimeoutError;
+        results.push({
+          id: task.id,
+          category: task.category,
+          verdict: 'inconclusive',
+          checks: [],
+          steps: 0,
+          tokens: { prompt: 0, completion: 0, cached: 0 },
+          durationMs: budgetMs,
+          runId: '',
+          answer: timedOut ? `任务超时（${Math.round(budgetMs / 1000)}s），未产出结论` : `任务异常：${String(err).slice(0, 120)}`,
+          judgedByModel: false,
+        });
+        this.logger.warn(`  ${task.id} ${timedOut ? '超时' : '异常'}，跳过`);
+        // 强制关掉当前上下文，让仍在跑的孤儿循环在下一次操作时自己失败
+        await this.browser.reset().catch(() => undefined);
+        continue;
+      }
+
       const page = await this.browser.getPage();
       const checks = await this.verifier.check(page, run.answer, task.assertions);
       const assertionPassed = checks.length > 0 && checks.every((c) => c.ok);
@@ -144,11 +204,19 @@ export function renderMarkdown(report: EvalReport): string {
   const failLines = failed.length
     ? failed
         .map((r) => {
-          const reason = r.checks
+          const failedChecks = r.checks
             .filter((c) => !c.ok)
             .map((c) => c.detail)
             .join('; ');
-          return `- **${r.id}** — ${reason || '模型自报未完成'}（${r.runId}）`;
+          /**
+           * 三种情形要区分开，否则"超时"会被写成"模型自报未完成"，看不出是环境问题：
+           *   inconclusive + 无 runId  → 超时/异常（没跑起来）
+           *   有失败断言            → 断言不符
+           *   都没有                → 模型自报未完成
+           */
+          const reason = failedChecks || (r.verdict === 'inconclusive' ? r.answer : '') || '模型自报未完成';
+          const ref = r.runId ? `（${r.runId}）` : '';
+          return `- **${r.id}** — ${reason}${ref}`;
         })
         .join('\n')
     : '- 无';

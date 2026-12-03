@@ -20,6 +20,8 @@ export interface EvalTask {
   category: Category;
   task: string;
   maxSteps?: number;
+  /** 单条任务的墙钟上限（毫秒），不填用默认 240s */
+  timeoutMs?: number;
   assertions: Assertion[];
 }
 
