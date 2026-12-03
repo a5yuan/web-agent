@@ -175,6 +175,34 @@ node dist/scripts/run-eval.js --site knowledge-hub    # 13 条，约 11 分钟
 
 联动方案、缺陷全表与复现方式见 [`docs/INTEGRATION-knowledge-hub.md`](docs/INTEGRATION-knowledge-hub.md)，站点配置在 [`sites/knowledge-hub.json`](sites/knowledge-hub.json)，任务集在 [`evals/knowledge-hub/tasks.json`](evals/knowledge-hub/tasks.json)。
 
+### 被测系统本身：RAG 全链路实跑
+
+回归测试只能证明"页面没坏"，证明不了"RAG 真的在检索"。所以另跑了一遍完整链路，十个节点逐张截图留证：
+
+**文档管理 → 上传（自动解析）→ 搜索 → AI 问答 → 知识图谱**
+
+最能说明问题的是问答页：**检索过程是可见的**——
+
+```
+知识库   已检索知识库文档      2
+图谱     已检索知识图谱        7
+记忆     已回忆 3 条记忆        3
+知识库   命中 2 篇文档
+结论：≤50 万元由部门负责人审批，>50 万元需 CTO 审批
+引用来源 (2)
+```
+
+后端返回的 `sources` 里两条引用来自**两条不同的检索路径**：
+
+| 引用 | kind | 来源 |
+|:--|:--|:--|
+| `[1]` | `knowledge` | 混合检索命中《项目立项与审批流程》 |
+| `[4]` | `graph` | 知识图谱多跳 `CTO —审批→ 立项申请单` |
+
+回答里 `CTO [1][4]` 同时挂了两个来源——**结论既有文档依据也有图谱依据**，不是单通道猜的。
+
+完整证据链（含截图、API 原文、未跑通项）见 [`docs/RAG-FLOW-EVIDENCE.md`](docs/RAG-FLOW-EVIDENCE.md)。
+
 ## 服务接口（D3）
 
 ```bash
@@ -225,7 +253,8 @@ scripts/
 | [PROJECT-BRIEF.md](docs/PROJECT-BRIEF.md) | 立项：目标、范围、决策、一周排期、DoD |
 | [GLOSSARY.md](GLOSSARY.md) | 术语表：任务、观察、原子动作、判定、pass rate |
 | [POSITIONING.md](docs/POSITIONING.md) | 与 RPA / Playwright MCP / 通用 Agent 的差异，以及不做什么 |
-| [INTEGRATION-knowledge-hub.md](docs/INTEGRATION-knowledge-hub.md) | 真实系统联动：12 条回归集、八个缺陷、站点配置格式 |
+| [INTEGRATION-knowledge-hub.md](docs/INTEGRATION-knowledge-hub.md) | 真实系统联动：13 条回归集、十个缺陷、站点配置格式 |
+| [RAG-FLOW-EVIDENCE.md](docs/RAG-FLOW-EVIDENCE.md) | 被测系统的 RAG 全链路实跑：十个节点截图与 API 原文 |
 | [docs/adr/](docs/adr/) | 架构决策记录 |
 
 ## License
